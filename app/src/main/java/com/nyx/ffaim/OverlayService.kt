@@ -46,7 +46,7 @@ class OverlayService : Service() {
 
         panel = buildPanel()
         panelParams = WindowManager.LayoutParams(
-            520,
+            600,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -138,55 +138,81 @@ class OverlayService : Service() {
         }
         ll.addView(sw)
 
-        ll.addView(label("FOV"))
+        // FOV
+        val fovLabel = addLabel(ll, "FOV")
         ll.addView(SeekBar(this).apply {
             max = 500
             progress = 220
+            fovLabel.text = "FOV: 220"
             setOnSeekBarChangeListener(seek { p ->
                 AimEngine.fovPx = p.toFloat()
                 fovView.radius = p.toFloat()
                 fovView.invalidate()
+                fovLabel.text = "FOV: $p"
             })
         })
 
-        ll.addView(label("FOV opacity"))
+        // FOV Opacity
+        val opLabel = addLabel(ll, "Opacidade")
         ll.addView(SeekBar(this).apply {
             max = 255
             progress = 210
+            opLabel.text = "Opacidade: 210"
             setOnSeekBarChangeListener(seek { p ->
                 fovView.alpha = p
                 fovView.invalidate()
+                opLabel.text = "Opacidade: $p"
             })
         })
 
-        ll.addView(label("Smooth"))
+        // Smooth
+        val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
             max = 100
             progress = 35
-            setOnSeekBarChangeListener(seek { p -> AimEngine.smooth = p / 100f })
+            smoothLabel.text = "Smooth: 35"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.smooth = p / 100f 
+                smoothLabel.text = "Smooth: $p"
+            })
         })
 
-        ll.addView(label("Delay (ms)"))
+        // Delay
+        val delayLabel = addLabel(ll, "Delay (ms)")
         ll.addView(SeekBar(this).apply {
             max = 300
             progress = 60
-            setOnSeekBarChangeListener(seek { p -> AimEngine.delayMs = p.toLong() })
+            delayLabel.text = "Delay (ms): 60"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.delayMs = p.toLong() 
+                delayLabel.text = "Delay (ms): $p"
+            })
         })
 
-        ll.addView(label("Head offset"))
+        // Head Offset
+        val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
             max = 80
             progress = 22
-            setOnSeekBarChangeListener(seek { p -> AimEngine.headOffset = p.toFloat() })
+            headLabel.text = "Head offset: 22"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.headOffset = p.toFloat() 
+                headLabel.text = "Head offset: $p"
+            })
         })
 
         return ll
     }
 
-    private fun label(t: String) = TextView(this).apply {
-        text = t
-        setTextColor(Color.WHITE)
-        textSize = 13f
+    private fun addLabel(parent: LinearLayout, text: String): TextView {
+        val tv = TextView(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, 15, 0, 5)
+        }
+        parent.addView(tv)
+        return tv
     }
 
     private fun seek(f: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
