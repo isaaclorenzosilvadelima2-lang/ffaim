@@ -33,7 +33,7 @@ object Detector {
                 if (r > 170 && g < 130 && b < 130 && r - g > 70 && r - b > 70) {
                     val i = (y / CELL) * cols + (x / CELL)
                     hits[i]++
-                    sumX[i] += x
+                    sumX[i] += x.toFloat() // <--- O CONSERTO TÁ AQUI
                     if (y > maxY[i]) maxY[i] = y
                 }
                 x += STRIDE
