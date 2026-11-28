@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay // <--- Import correto
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -17,21 +18,21 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
-import androidx.core.app.ServiceCompat
 
 class CaptureService : Service() {
 
     private var mp: MediaProjection? = null
-    private var vd: DisplayManager.VirtualDisplay? = null
+    private var vd: VirtualDisplay? = null // <--- Classe correta
     private var reader: ImageReader? = null
     private var thread: HandlerThread? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ServiceCompat.startForeground(
-            this, 2, notif(),
-            if (Build.VERSION.SDK_INT >= 29)
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
-        )
+        val notification = notif()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(2, notification)
+        }
 
         val code = intent?.getIntExtra("code", 0) ?: 0
         @Suppress("DEPRECATION")
