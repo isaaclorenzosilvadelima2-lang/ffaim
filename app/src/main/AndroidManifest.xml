@@ -7,7 +7,8 @@
 
     <application
         android:allowBackup="false"
-        android:label="Nyx Aim">
+        android:label="Nyx Aim"
+        android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         
         <activity
             android:name=".MainActivity"
