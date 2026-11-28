@@ -5,11 +5,11 @@ plugins {
 
 android {
     namespace 'com.nyx.ffaim'
-    compileSdk 34
+    compileSdk 33
     defaultConfig {
         applicationId "com.nyx.ffaim"
-        minSdk 26
-        targetSdk 34
+        minSdk 24
+        targetSdk 33
         versionCode 1
         versionName "1.0"
     }
