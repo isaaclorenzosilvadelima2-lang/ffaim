@@ -11,32 +11,17 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
 
-    private val projLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { res ->
-        if (res.resultCode == RESULT_OK && res.data != null) {
-            val i = Intent(this, CaptureService::class.java)
-                .putExtra("code", res.resultCode)
-                .putExtra("data", res.data)
-            ContextCompat.startForegroundService(this, i)
-            startService(Intent(this, OverlayService::class.java))
-        }
-    }
-
-    private val notifLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {}
+    private val REQUEST_CAPTURE = 100
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         if (Build.VERSION.SDK_INT >= 33) {
-            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
         }
 
         val col = LinearLayout(this).apply {
@@ -62,7 +47,7 @@ class MainActivity : Activity() {
 
         col.addView(btn("3. Iniciar") {
             val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            projLauncher.launch(mgr.createScreenCaptureIntent())
+            startActivityForResult(mgr.createScreenCaptureIntent(), REQUEST_CAPTURE)
         })
 
         col.addView(btn("Parar") {
@@ -71,5 +56,16 @@ class MainActivity : Activity() {
         })
 
         setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CAPTURE && resultCode == RESULT_OK && data != null) {
+            val i = Intent(this, CaptureService::class.java)
+                .putExtra("code", resultCode)
+                .putExtra("data", data)
+            ContextCompat.startForegroundService(this, i)
+            startService(Intent(this, OverlayService::class.java))
+        }
     }
 }
