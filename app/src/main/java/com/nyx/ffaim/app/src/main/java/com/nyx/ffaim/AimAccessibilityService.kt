@@ -32,11 +32,20 @@ class AimAccessibilityService : AccessibilityService() {
     fun drag(x0: Float, y0: Float, x1: Float, y1: Float, ms: Long) {
         val path = Path().apply {
             moveTo(x0, y0)
-            lineTo(x1, y1)
+            // Em vez de ir reto, vamos fazer uma leve curva (Bézier)
+            // Isso engana o sistema e o jogo achar que é um dedo humano
+            val midX = (x0 + x1) / 2f
+            val midY = (y0 + y1) / 2f
+            
+            // Adiciona um ponto de controle no meio do caminho
+            quadraticBezierTo(x0, midY, midX, midY)
+            quadraticBezierTo(x1, midY, x1, y1)
         }
+        
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, ms))
             .build()
+            
         dispatchGesture(gesture, null, null)
     }
 }
