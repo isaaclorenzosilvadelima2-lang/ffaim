@@ -10,20 +10,22 @@ object AimEngine {
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
     @Volatile var smooth = 0.35f
-    @Volatile var delayMs = 60L
-    @Volatile var headOffset = 22f
+    @Volatile var delayMs = 0L
+    @Volatile var headOffset = 15f
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
     @Volatile var captureW = 540
     @Volatile var captureH = 1200
 
+    // Debug: avisa o overlay se achou alguém
+    @Volatile var targetFound = false
+
     private var lastShot = 0L
-    private val targetPackage = "com.dts.freefireth"
 
     fun onFrame(bmp: Bitmap) {
+        targetFound = false
         if (!enabled) return
-        if (AimAccessibilityService.currentPackage != targetPackage) return
 
         val now = SystemClock.uptimeMillis()
         if (now - lastShot < delayMs) return
@@ -49,6 +51,9 @@ object AimEngine {
         }
 
         val tgt = best ?: return
+
+        // Se achou alguém no FOV, liga o aviso vermelho
+        targetFound = true
 
         val sx = tgt.x * (screenW.toFloat() / captureW)
         val sy = tgt.yBottom * (screenH.toFloat() / captureH)
