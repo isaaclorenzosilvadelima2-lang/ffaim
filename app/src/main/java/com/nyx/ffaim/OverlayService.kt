@@ -15,7 +15,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.Switch
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -27,6 +26,8 @@ class OverlayService : Service() {
     private lateinit var panelParams: WindowManager.LayoutParams
     private lateinit var fab: TextView
     private lateinit var fabParams: WindowManager.LayoutParams
+    private lateinit var aimKey: TextView
+    private lateinit var aimKeyParams: WindowManager.LayoutParams
 
     override fun onCreate() {
         super.onCreate()
@@ -74,6 +75,22 @@ class OverlayService : Service() {
         }
         wm.addView(fab, fabParams)
         dragView(fab, fabParams)
+
+        // BOTAO AIM KEY (Segurar para mirar)
+        aimKey = buildAimKey()
+        aimKeyParams = WindowManager.LayoutParams(
+            140,
+            140,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 40
+            y = 560
+        }
+        wm.addView(aimKey, aimKeyParams)
+        setupAimKeyTouch()
     }
 
     private fun togglePanel() {
@@ -90,6 +107,54 @@ class OverlayService : Service() {
             shape = GradientDrawable.OVAL
             setColor(Color.argb(210, 0, 170, 90))
         }
+    }
+
+    private fun buildAimKey(): TextView = TextView(this).apply {
+        text = "A"
+        setTextColor(Color.WHITE)
+        textSize = 22f
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(210, 200, 0, 0))
+        }
+    }
+
+    private fun setupAimKeyTouch() {
+        aimKey.setOnTouchListener(object : View.OnTouchListener {
+            var startX = 0
+            var startY = 0
+            var downX = 0f
+            var downY = 0f
+            var moved = false
+
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = aimKeyParams.x
+                        startY = aimKeyParams.y
+                        downX = e.rawX
+                        downY = e.rawY
+                        moved = false
+                        AimEngine.enabled = true
+                        aimKey.alpha = 0.5f
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                        aimKeyParams.x = startX + dx.toInt()
+                        aimKeyParams.y = startY + dy.toInt()
+                        wm.updateViewLayout(v, aimKeyParams)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        AimEngine.enabled = false
+                        aimKey.alpha = 1.0f
+                    }
+                }
+                return true
+            }
+        })
     }
 
     private fun dragView(view: View, params: WindowManager.LayoutParams) {
@@ -131,14 +196,6 @@ class OverlayService : Service() {
             setBackgroundColor(Color.argb(185, 10, 10, 10))
         }
 
-        val sw = Switch(this).apply {
-            text = "Aimbot"
-            setTextColor(Color.WHITE)
-            setOnCheckedChangeListener { _, on -> AimEngine.enabled = on }
-        }
-        ll.addView(sw)
-
-        // FOV
         val fovLabel = addLabel(ll, "FOV")
         ll.addView(SeekBar(this).apply {
             max = 500
@@ -152,7 +209,6 @@ class OverlayService : Service() {
             })
         })
 
-        // FOV Opacity
         val opLabel = addLabel(ll, "Opacidade")
         ll.addView(SeekBar(this).apply {
             max = 255
@@ -165,36 +221,33 @@ class OverlayService : Service() {
             })
         })
 
-        // Smooth
         val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
             max = 100
-            progress = 35
-            smoothLabel.text = "Smooth: 35"
+            progress = 25
+            smoothLabel.text = "Smooth: 25"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.smooth = p / 100f 
                 smoothLabel.text = "Smooth: $p"
             })
         })
 
-        // Delay
         val delayLabel = addLabel(ll, "Delay (ms)")
         ll.addView(SeekBar(this).apply {
             max = 300
-            progress = 60
-            delayLabel.text = "Delay (ms): 60"
+            progress = 0
+            delayLabel.text = "Delay (ms): 0"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.delayMs = p.toLong() 
                 delayLabel.text = "Delay (ms): $p"
             })
         })
 
-        // Head Offset
         val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
             max = 80
-            progress = 22
-            headLabel.text = "Head offset: 22"
+            progress = 15
+            headLabel.text = "Head offset: 15"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.headOffset = p.toFloat() 
                 headLabel.text = "Head offset: $p"
@@ -225,6 +278,7 @@ class OverlayService : Service() {
         if (::fovView.isInitialized) wm.removeView(fovView)
         if (::panel.isInitialized) wm.removeView(panel)
         if (::fab.isInitialized) wm.removeView(fab)
+        if (::aimKey.isInitialized) wm.removeView(aimKey)
         super.onDestroy()
     }
 
