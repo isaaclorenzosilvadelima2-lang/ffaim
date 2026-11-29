@@ -1,77 +1,318 @@
 package com.nyx.ffaim
 
-import android.graphics.Bitmap
-import kotlin.math.hypot
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import kotlin.math.abs
 
-object Detector {
+class OverlayService : Service() {
 
-    private const val STRIDE = 2
-    private const val CELL = 8
-    private const val MIN_HITS = 3
+    private lateinit var wm: WindowManager
+    private lateinit var fovView: FovView
+    private lateinit var panel: LinearLayout
+    private lateinit var panelParams: WindowManager.LayoutParams
+    private lateinit var fab: TextView
+    private lateinit var fabParams: WindowManager.LayoutParams
+    private lateinit var aimKey: TextView
+    private lateinit var aimKeyParams: WindowManager.LayoutParams
 
-    data class Target(val x: Float, val yBottom: Float, val weight: Int)
-
-    fun detect(bmp: Bitmap): List<Target> {
-        val w = bmp.width
-        val h = bmp.height
-        val cols = (w + CELL - 1) / CELL
-        val rows = (h + CELL - 1) / CELL
-        val hits = IntArray(cols * rows)
-        val sumX = FloatArray(cols * rows)
-        val maxY = IntArray(cols * rows)
-        val px = IntArray(w * h)
-        bmp.getPixels(px, 0, w, 0, 0, w, h)
-
-        var y = 0
-        while (y < h) {
-            var x = 0
-            while (x < w) {
-                val p = px[y * w + x]
-                val r = (p shr 16) and 0xFF
-                val g = (p shr 8) and 0xFF
-                val b = p and 0xFF
-                // Filtro mais permissivo (vermelho vivo)
-                if (r > 150 && g < 100 && b < 100 && r - g > 60 && r - b > 60) {
-                    val i = (y / CELL) * cols + (x / CELL)
-                    hits[i]++
-                    sumX[i] += x.toFloat()
-                    if (y > maxY[i]) maxY[i] = y
-                }
-                x += STRIDE
-            }
-            y += STRIDE
+    private val handler = Handler(Looper.getMainLooper())
+    private val updateRunnable = object : Runnable {
+        override fun run() {
+            fovView.invalidate()
+            handler.postDelayed(this, 50)
         }
-
-        val raw = ArrayList<Target>()
-        for (r in 0 until rows) for (c in 0 until cols) {
-            val i = r * cols + c
-            if (hits[i] >= MIN_HITS) {
-                raw.add(Target(sumX[i] / hits[i], maxY[i].toFloat(), hits[i]))
-            }
-        }
-        return merge(raw)
     }
 
-    private fun merge(list: List<Target>): List<Target> {
-        val out = ArrayList<Target>()
-        val used = BooleanArray(list.size)
-        for (i in list.indices) {
-            if (used[i]) continue
-            var cx = list[i].x
-            var by = list[i].yBottom
-            var wsum = list[i].weight
-            used[i] = true
-            for (j in i + 1 until list.size) {
-                if (used[j]) continue
-                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 3f) {
-                    cx = (cx * wsum + list[j].x * list[j].weight) / (wsum + list[j].weight)
-                    by = maxOf(by, list[j].yBottom)
-                    wsum += list[j].weight
-                    used[j] = true
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        fovView = FovView(this)
+        val fovParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        wm.addView(fovView, fovParams)
+
+        panel = buildPanel()
+        panelParams = WindowManager.LayoutParams(
+            600,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 40
+            y = 260
+        }
+        wm.addView(panel, panelParams)
+        panel.visibility = View.GONE
+        dragView(panel, panelParams)
+
+        fab = buildFab()
+        fabParams = WindowManager.LayoutParams(
+            140,
+            140,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 40
+            y = 400
+        }
+        wm.addView(fab, fabParams)
+        dragView(fab, fabParams)
+
+        aimKey = buildAimKey()
+        aimKeyParams = WindowManager.LayoutParams(
+            140,
+            140,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 40
+            y = 560
+        }
+        wm.addView(aimKey, aimKeyParams)
+        setupAimKeyTouch()
+
+        handler.post(updateRunnable)
+    }
+
+    private fun togglePanel() {
+        panel.visibility =
+            if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    private fun buildFab(): TextView = TextView(this).apply {
+        text = "N"
+        setTextColor(Color.WHITE)
+        textSize = 22f
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(210, 0, 170, 90))
+        }
+    }
+
+    private fun buildAimKey(): TextView = TextView(this).apply {
+        text = "A"
+        setTextColor(Color.WHITE)
+        textSize = 22f
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb(210, 200, 0, 0))
+        }
+    }
+
+    private fun setupAimKeyTouch() {
+        aimKey.setOnTouchListener(object : View.OnTouchListener {
+            var startX = 0
+            var startY = 0
+            var downX = 0f
+            var downY = 0f
+            var moved = false
+
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = aimKeyParams.x
+                        startY = aimKeyParams.y
+                        downX = e.rawX
+                        downY = e.rawY
+                        moved = false
+                        AimEngine.enabled = true
+                        aimKey.alpha = 0.5f
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                        aimKeyParams.x = startX + dx.toInt()
+                        aimKeyParams.y = startY + dy.toInt()
+                        wm.updateViewLayout(v, aimKeyParams)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        AimEngine.enabled = false
+                        aimKey.alpha = 1.0f
+                    }
+                }
+                return true
+            }
+        })
+    }
+
+    private fun dragView(view: View, params: WindowManager.LayoutParams) {
+        var startX = 0
+        var startY = 0
+        var downX = 0f
+        var downY = 0f
+        var moved = false
+
+        view.setOnTouchListener { v, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = params.x
+                    startY = params.y
+                    downX = e.rawX
+                    downY = e.rawY
+                    moved = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX
+                    val dy = e.rawY - downY
+                    if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                    params.x = startX + dx.toInt()
+                    params.y = startY + dy.toInt()
+                    wm.updateViewLayout(view, params)
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved && view === fab) togglePanel()
                 }
             }
-            out.add(Target(cx, by, wsum))
+            true
         }
-        return out
+    }
+
+    private fun buildPanel(): LinearLayout {
+        val ll = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 28, 28, 28)
+            setBackgroundColor(Color.argb(185, 10, 10, 10))
+        }
+
+        val fovLabel = addLabel(ll, "FOV")
+        ll.addView(SeekBar(this).apply {
+            max = 500
+            progress = 220
+            fovLabel.text = "FOV: 220"
+            setOnSeekBarChangeListener(seek { p ->
+                AimEngine.fovPx = p.toFloat()
+                fovView.radius = p.toFloat()
+                fovView.invalidate()
+                fovLabel.text = "FOV: $p"
+            })
+        })
+
+        val opLabel = addLabel(ll, "Opacidade")
+        ll.addView(SeekBar(this).apply {
+            max = 255
+            progress = 210
+            opLabel.text = "Opacidade: 210"
+            setOnSeekBarChangeListener(seek { p ->
+                fovView.alpha = p
+                fovView.invalidate()
+                opLabel.text = "Opacidade: $p"
+            })
+        })
+
+        val smoothLabel = addLabel(ll, "Smooth")
+        ll.addView(SeekBar(this).apply {
+            max = 100
+            progress = 15
+            smoothLabel.text = "Smooth: 15"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.smooth = p / 100f 
+                smoothLabel.text = "Smooth: $p"
+            })
+        })
+
+        val delayLabel = addLabel(ll, "Delay (ms)")
+        ll.addView(SeekBar(this).apply {
+            max = 300
+            progress = 0
+            delayLabel.text = "Delay (ms): 0"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.delayMs = p.toLong() 
+                delayLabel.text = "Delay (ms): $p"
+            })
+        })
+
+        val headLabel = addLabel(ll, "Head offset")
+        ll.addView(SeekBar(this).apply {
+            max = 80
+            progress = 15
+            headLabel.text = "Head offset: 15"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.headOffset = p.toFloat() 
+                headLabel.text = "Head offset: $p"
+            })
+        })
+
+        return ll
+    }
+
+    private fun addLabel(parent: LinearLayout, text: String): TextView {
+        val tv = TextView(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, 15, 0, 5)
+        }
+        parent.addView(tv)
+        return tv
+    }
+
+    private fun seek(f: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) = f(p)
+        override fun onStartTrackingTouch(sb: SeekBar?) {}
+        override fun onStopTrackingTouch(sb: SeekBar?) {}
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(updateRunnable)
+        if (::fovView.isInitialized) wm.removeView(fovView)
+        if (::panel.isInitialized) wm.removeView(panel)
+        if (::fab.isInitialized) wm.removeView(fab)
+        if (::aimKey.isInitialized) wm.removeView(aimKey)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
+
+class FovView(context: Context) : View(context) {
+    var radius = 220f
+    var alpha = 210
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        // Se achou alguém no FOV, fica vermelho. Se não, fica verde.
+        if (AimEngine.targetFound) {
+            paint.color = Color.argb(alpha, 255, 0, 0)
+        } else {
+            paint.color = Color.argb(alpha, 0, 255, 120)
+        }
+        canvas.drawCircle(width / 2f, height / 2f, radius, paint)
     }
 }
