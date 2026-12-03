@@ -35,7 +35,7 @@ class OverlayService : Service() {
     private val updateRunnable = object : Runnable {
         override fun run() {
             fovView.invalidate()
-            handler.postDelayed(this, 50)
+            handler.postDelayed(this, 33) // Atualiza o desenho a 30 FPS
         }
     }
 
@@ -235,8 +235,8 @@ class OverlayService : Service() {
         val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
             max = 100
-            progress = 15
-            smoothLabel.text = "Smooth: 15"
+            progress = 80
+            smoothLabel.text = "Smooth: 80"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.smooth = p / 100f 
                 smoothLabel.text = "Smooth: $p"
@@ -300,19 +300,73 @@ class OverlayService : Service() {
 class FovView(context: Context) : View(context) {
     var radius = 220f
     var alpha = 210
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    
+    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 4f
+    }
+    
+    // Cores do ESP
+    private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        color = Color.RED
+    }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = Color.RED
+    }
+    private val healthBarBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.BLACK
+    }
+    private val healthBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.GREEN
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        // Se achou alguém no FOV, fica vermelho. Se não, fica verde.
+        
+        // Desenha o FOV
         if (AimEngine.targetFound) {
-            paint.color = Color.argb(alpha, 255, 0, 0)
+            fovPaint.color = Color.argb(alpha, 255, 0, 0)
         } else {
-            paint.color = Color.argb(alpha, 0, 255, 120)
+            fovPaint.color = Color.argb(alpha, 0, 255, 120)
         }
-        canvas.drawCircle(width / 2f, height / 2f, radius, paint)
+        canvas.drawCircle(width / 2f, height / 2f, radius, fovPaint)
+        
+        // Desenha o ESP (caixas)
+        val scaleX = width.toFloat() / AimEngine.captureW
+        val scaleY = height.toFloat() / AimEngine.captureH
+        
+        for (t in AimEngine.currentTargets) {
+            val cx = t.x * scaleX
+            val cy = (t.yBottom + AimEngine.headOffset) * scaleY
+            
+            // Tamanho da caixa
+            val boxWidth = 120f
+            val boxHeight = 250f
+            
+            val left = cx - boxWidth / 2
+            val top = cy - boxHeight / 2
+            val right = cx + boxWidth / 2
+            val bottom = cy + boxHeight / 2
+            
+            // Desenha a caixa
+            canvas.drawRect(left, top, right, bottom, boxPaint)
+            
+            // Desenha a linha (do centro da tela até a base da caixa)
+            canvas.drawLine(width / 2f, height.toFloat(), cx, bottom, linePaint)
+            
+            // Desenha a barrinha de vida (sempre cheia, verde)
+            val barWidth = 8f
+            val barLeft = right + 5f
+            val barRight = barLeft + barWidth
+            
+            canvas.drawRect(barLeft, top, barRight, bottom, healthBarBgPaint)
+            canvas.drawRect(barLeft, top, barRight, bottom, healthBarPaint)
+        }
     }
 }
