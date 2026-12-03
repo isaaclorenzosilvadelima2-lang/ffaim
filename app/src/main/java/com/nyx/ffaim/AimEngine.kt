@@ -9,7 +9,7 @@ object AimEngine {
 
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.35f
+    @Volatile var smooth = 0.8f
     @Volatile var delayMs = 0L
     @Volatile var headOffset = 15f
 
@@ -18,13 +18,14 @@ object AimEngine {
     @Volatile var captureW = 540
     @Volatile var captureH = 1200
 
-    // Debug: avisa o overlay se achou alguém
     @Volatile var targetFound = false
+    @Volatile var currentTargets: List<Detector.Target> = emptyList()
 
     private var lastShot = 0L
 
     fun onFrame(bmp: Bitmap) {
         targetFound = false
+        currentTargets = emptyList()
         if (!enabled) return
 
         val now = SystemClock.uptimeMillis()
@@ -52,8 +53,8 @@ object AimEngine {
 
         val tgt = best ?: return
 
-        // Se achou alguém no FOV, liga o aviso vermelho
         targetFound = true
+        currentTargets = targets // Envia os alvos para o Overlay desenhar as caixas
 
         val sx = tgt.x * (screenW.toFloat() / captureW)
         val sy = tgt.yBottom * (screenH.toFloat() / captureH)
@@ -62,9 +63,7 @@ object AimEngine {
         val dx = (sx - scx) * smooth
         val dy = (sy - scy) * smooth
 
-        if (abs(dx) < 2f && abs(dy) < 2f) return
-
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 16L)
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 50L)
         lastShot = now
     }
 }
