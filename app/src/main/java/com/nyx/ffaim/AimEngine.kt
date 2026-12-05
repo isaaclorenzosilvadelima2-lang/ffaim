@@ -20,18 +20,28 @@ object AimEngine {
 
     @Volatile var targetFound = false
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
+    
+    // Variável pra mostrar na tela se o dedo fantasma tá funcionando
+    @Volatile var serviceStatus = if (AimAccessibilityService.instance != null) "Acessibilidade: ON" else "Acessibilidade: OFF"
 
     private var lastShot = 0L
 
     fun onFrame(bmp: Bitmap) {
-        targetFound = false
-        currentTargets = emptyList()
-        if (!enabled) return
+        // Atualiza o status na tela
+        serviceStatus = if (AimAccessibilityService.instance != null) "Acessibilidade: ON" else "Acessibilidade: OFF"
+        
+        if (!enabled) {
+            targetFound = false
+            currentTargets = emptyList()
+            return
+        }
 
         val now = SystemClock.uptimeMillis()
         if (now - lastShot < delayMs) return
 
         val targets = Detector.detect(bmp)
+        
+        // Se não achou ninguém, não apaga a caixa na hora (deixa piscar menos)
         if (targets.isEmpty()) return
 
         val ccx = captureW / 2f
@@ -54,7 +64,7 @@ object AimEngine {
         val tgt = best ?: return
 
         targetFound = true
-        currentTargets = targets // Envia os alvos para o Overlay desenhar as caixas
+        currentTargets = targets
 
         val sx = tgt.x * (screenW.toFloat() / captureW)
         val sy = tgt.yBottom * (screenH.toFloat() / captureH)
@@ -63,7 +73,8 @@ object AimEngine {
         val dx = (sx - scx) * smooth
         val dy = (sy - scy) * smooth
 
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 50L)
+        // Aumentei o tempo do gesto para 150 milissegundos para o Android registrar
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 150L)
         lastShot = now
     }
 }
