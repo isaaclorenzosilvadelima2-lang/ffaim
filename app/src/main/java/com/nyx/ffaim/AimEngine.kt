@@ -10,7 +10,7 @@ object AimEngine {
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
     @Volatile var smooth = 0.3f 
-    @Volatile var delayMs = 40L // 40ms de delay pra não travar o toque do celular
+    @Volatile var delayMs = 40L 
     @Volatile var headOffset = 0f
 
     @Volatile var screenW = 1080
@@ -22,7 +22,7 @@ object AimEngine {
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
 
     private var lastShot = 0L
-    private var lastTargetTime = 0L // Memória da caixa
+    private var lastTargetTime = 0L 
 
     fun onFrame(bmp: Bitmap) {
         if (!enabled) {
@@ -34,9 +34,7 @@ object AimEngine {
         val now = SystemClock.uptimeMillis()
         val targets = Detector.detect(bmp)
 
-        // Se não achou ninguém na tela
         if (targets.isEmpty()) {
-            // Mas se achou há menos de 400ms, segura a caixa na tela pra não piscar
             if (now - lastTargetTime > 400) {
                 targetFound = false
                 currentTargets = emptyList()
@@ -64,10 +62,9 @@ object AimEngine {
         val tgt = best ?: return
 
         targetFound = true
-        currentTargets = listOf(tgt)
-        lastTargetTime = now // Salva o tempo que achou o inimigo
+        currentTargets = targets // <--- AQUI: Manda TODOS os alvos pro ESP desenhar
+        lastTargetTime = now 
 
-        // Trava de segurança: só puxa a mira se o delay passou
         if (now - lastShot < delayMs) return
 
         val sx = tgt.x * (screenW.toFloat() / captureW)
