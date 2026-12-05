@@ -35,7 +35,6 @@ class OverlayService : Service() {
     private val updateRunnable = object : Runnable {
         override fun run() {
             fovView.invalidate()
-            // Atualiza o texto do botão N para mostrar se a acessibilidade tá on
             if (AimAccessibilityService.instance != null) {
                 fab.text = "N\n(ON)"
                 fab.setTextColor(Color.GREEN)
@@ -65,7 +64,7 @@ class OverlayService : Service() {
 
         panel = buildPanel()
         panelParams = WindowManager.LayoutParams(
-            600,
+            650,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -73,13 +72,12 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 40
-            y = 260
+            y = 200
         }
         wm.addView(panel, panelParams)
         panel.visibility = View.GONE
         dragView(panel, panelParams)
 
-        // O botão N agora é único e tem o texto atualizado
         fab = buildFab()
         fabParams = WindowManager.LayoutParams(
             160,
@@ -260,22 +258,45 @@ class OverlayService : Service() {
             })
         })
 
+        val opLabel = addLabel(ll, "Opacidade")
+        ll.addView(SeekBar(this).apply {
+            max = 255
+            progress = 210
+            opLabel.text = "Opacidade: 210"
+            setOnSeekBarChangeListener(seek { p ->
+                fovView.alpha = p
+                fovView.invalidate()
+                opLabel.text = "Opacidade: $p"
+            })
+        })
+
         val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
             max = 100
-            progress = 80
-            smoothLabel.text = "Smooth: 80"
+            progress = 30
+            smoothLabel.text = "Smooth: 30"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.smooth = p / 100f 
                 smoothLabel.text = "Smooth: $p"
             })
         })
 
+        val delayLabel = addLabel(ll, "Delay (ms)")
+        ll.addView(SeekBar(this).apply {
+            max = 300
+            progress = 40
+            delayLabel.text = "Delay (ms): 40"
+            setOnSeekBarChangeListener(seek { p -> 
+                AimEngine.delayMs = p.toLong() 
+                delayLabel.text = "Delay (ms): $p"
+            })
+        })
+
         val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
             max = 80
-            progress = 15
-            headLabel.text = "Head offset: 15"
+            progress = 0
+            headLabel.text = "Head offset: 0"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.headOffset = p.toFloat() 
                 headLabel.text = "Head offset: $p"
@@ -351,12 +372,13 @@ class FovView(context: Context) : View(context) {
         val scaleX = width.toFloat() / AimEngine.captureW
         val scaleY = height.toFloat() / AimEngine.captureH
         
+        // Desenha a caixa em TODOS os alvos encontrados, não só no principal
         for (t in AimEngine.currentTargets) {
             val cx = t.x * scaleX
             val cy = (t.yBottom + AimEngine.headOffset) * scaleY
             
-            val boxWidth = 100f
-            val boxHeight = 200f
+            val boxWidth = 120f
+            val boxHeight = 250f
             
             val left = cx - boxWidth / 2
             val top = cy - boxHeight / 2
@@ -365,9 +387,7 @@ class FovView(context: Context) : View(context) {
             
             canvas.drawRect(left, top, right, bottom, boxPaint)
             canvas.drawLine(width / 2f, height.toFloat(), cx, bottom, linePaint)
-            
-            // Barrinha de vida verde
-            canvas.drawRect(right + 5f, top, right + 10f, bottom, healthBarPaint)
+            canvas.drawRect(right + 5f, top, right + 12f, bottom, healthBarPaint)
         }
     }
 }
