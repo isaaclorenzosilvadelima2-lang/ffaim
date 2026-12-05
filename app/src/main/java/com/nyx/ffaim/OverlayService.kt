@@ -30,12 +30,14 @@ class OverlayService : Service() {
     private lateinit var fabParams: WindowManager.LayoutParams
     private lateinit var aimKey: TextView
     private lateinit var aimKeyParams: WindowManager.LayoutParams
+    private lateinit var statusText: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val updateRunnable = object : Runnable {
         override fun run() {
             fovView.invalidate()
-            handler.postDelayed(this, 33) // Atualiza o desenho a 30 FPS
+            statusText.text = AimEngine.serviceStatus
+            handler.postDelayed(this, 33)
         }
     }
 
@@ -71,10 +73,24 @@ class OverlayService : Service() {
         panel.visibility = View.GONE
         dragView(panel, panelParams)
 
-        fab = buildFab()
+        // Texto de status embaixo do botão N
+        statusText = TextView(this).apply {
+            setTextColor(Color.RED)
+            textSize = 10f
+            text = "Acessibilidade: OFF"
+            gravity = Gravity.CENTER
+        }
+        
+        val fabContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(buildFab())
+            addView(statusText)
+        }
+
         fabParams = WindowManager.LayoutParams(
-            140,
-            140,
+            200,
+            200,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
@@ -83,8 +99,39 @@ class OverlayService : Service() {
             x = 40
             y = 400
         }
-        wm.addView(fab, fabParams)
-        dragView(fab, fabParams)
+        wm.addView(fabContainer, fabParams)
+        dragView(fabContainer, fabParams)
+        
+        // Como o fab agora tá dentro do container, a lógica de clique tem que ser no container
+        fabContainer.setOnTouchListener { v, e ->
+            when (e.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    val startX = fabParams.x
+                    val startY = fabParams.y
+                    val downX = e.rawX
+                    val downY = e.rawY
+                    var moved = false
+                    v.setOnTouchListener { innerV, innerE ->
+                        when (innerE.action) {
+                            MotionEvent.ACTION_MOVE -> {
+                                val dx = innerE.rawX - downX
+                                val dy = innerE.rawY - downY
+                                if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                                fabParams.x = startX + dx.toInt()
+                                fabParams.y = startY + dy.toInt()
+                                wm.updateViewLayout(v, fabParams)
+                            }
+                            MotionEvent.ACTION_UP -> {
+                                if (!moved) togglePanel()
+                                v.setOnTouchListener(null) // Reseta pro original (isso é um hack simples)
+                            }
+                        }
+                        true
+                    }
+                }
+            }
+            true
+        }
 
         aimKey = buildAimKey()
         aimKeyParams = WindowManager.LayoutParams(
@@ -96,7 +143,7 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 40
-            y = 560
+            y = 600
         }
         wm.addView(aimKey, aimKeyParams)
         setupAimKeyTouch()
@@ -220,18 +267,6 @@ class OverlayService : Service() {
             })
         })
 
-        val opLabel = addLabel(ll, "Opacidade")
-        ll.addView(SeekBar(this).apply {
-            max = 255
-            progress = 210
-            opLabel.text = "Opacidade: 210"
-            setOnSeekBarChangeListener(seek { p ->
-                fovView.alpha = p
-                fovView.invalidate()
-                opLabel.text = "Opacidade: $p"
-            })
-        })
-
         val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
             max = 100
@@ -240,17 +275,6 @@ class OverlayService : Service() {
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.smooth = p / 100f 
                 smoothLabel.text = "Smooth: $p"
-            })
-        })
-
-        val delayLabel = addLabel(ll, "Delay (ms)")
-        ll.addView(SeekBar(this).apply {
-            max = 300
-            progress = 0
-            delayLabel.text = "Delay (ms): 0"
-            setOnSeekBarChangeListener(seek { p -> 
-                AimEngine.delayMs = p.toLong() 
-                delayLabel.text = "Delay (ms): $p"
             })
         })
 
@@ -289,7 +313,6 @@ class OverlayService : Service() {
         handler.removeCallbacks(updateRunnable)
         if (::fovView.isInitialized) wm.removeView(fovView)
         if (::panel.isInitialized) wm.removeView(panel)
-        if (::fab.isInitialized) wm.removeView(fab)
         if (::aimKey.isInitialized) wm.removeView(aimKey)
         super.onDestroy()
     }
@@ -306,7 +329,6 @@ class FovView(context: Context) : View(context) {
         strokeWidth = 4f
     }
     
-    // Cores do ESP
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 4f
@@ -317,10 +339,6 @@ class FovView(context: Context) : View(context) {
         strokeWidth = 2f
         color = Color.RED
     }
-    private val healthBarBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.BLACK
-    }
     private val healthBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = Color.GREEN
@@ -329,7 +347,6 @@ class FovView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         
-        // Desenha o FOV
         if (AimEngine.targetFound) {
             fovPaint.color = Color.argb(alpha, 255, 0, 0)
         } else {
@@ -337,7 +354,6 @@ class FovView(context: Context) : View(context) {
         }
         canvas.drawCircle(width / 2f, height / 2f, radius, fovPaint)
         
-        // Desenha o ESP (caixas)
         val scaleX = width.toFloat() / AimEngine.captureW
         val scaleY = height.toFloat() / AimEngine.captureH
         
@@ -345,28 +361,19 @@ class FovView(context: Context) : View(context) {
             val cx = t.x * scaleX
             val cy = (t.yBottom + AimEngine.headOffset) * scaleY
             
-            // Tamanho da caixa
-            val boxWidth = 120f
-            val boxHeight = 250f
+            val boxWidth = 100f
+            val boxHeight = 200f
             
             val left = cx - boxWidth / 2
             val top = cy - boxHeight / 2
             val right = cx + boxWidth / 2
             val bottom = cy + boxHeight / 2
             
-            // Desenha a caixa
             canvas.drawRect(left, top, right, bottom, boxPaint)
-            
-            // Desenha a linha (do centro da tela até a base da caixa)
             canvas.drawLine(width / 2f, height.toFloat(), cx, bottom, linePaint)
             
-            // Desenha a barrinha de vida (sempre cheia, verde)
-            val barWidth = 8f
-            val barLeft = right + 5f
-            val barRight = barLeft + barWidth
-            
-            canvas.drawRect(barLeft, top, barRight, bottom, healthBarBgPaint)
-            canvas.drawRect(barLeft, top, barRight, bottom, healthBarPaint)
+            // Barrinha de vida verde
+            canvas.drawRect(right + 5f, top, right + 10f, bottom, healthBarPaint)
         }
     }
 }
