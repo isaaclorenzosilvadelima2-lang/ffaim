@@ -22,28 +22,23 @@ object AimEngine {
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
 
     private var lastShot = 0L
-    private var lastTargetTime = 0L 
 
     fun onFrame(bmp: Bitmap) {
-        val now = SystemClock.uptimeMillis()
-        val targets = Detector.detect(bmp)
-
-        // 1. Lógica do ESP (SEMPRE ATIVO, independente do botão A)
-        if (targets.isEmpty()) {
-            if (now - lastTargetTime > 500) { // Segura a caixa por meio segundo se perder de vista
-                targetFound = false
-                currentTargets = emptyList()
-            }
-        } else {
-            targetFound = true
-            currentTargets = targets
-            lastTargetTime = now
+        // Se soltar o botão A, apaga tudo na tela (economiza bateria e processamento)
+        if (!enabled) {
+            targetFound = false
+            currentTargets = emptyList()
+            return
         }
 
-        // 2. Lógica do Aimbot (SÓ RODA SE ESTIVER SEGURANDO O BOTÃO A)
-        if (!enabled) return
-
-        if (targets.isEmpty()) return
+        val now = SystemClock.uptimeMillis()
+        val targets = Detector.detect(bmp)
+        
+        if (targets.isEmpty()) {
+            targetFound = false
+            currentTargets = emptyList()
+            return
+        }
 
         val ccx = captureW / 2f
         val ccy = captureH / 2f
@@ -62,7 +57,15 @@ object AimEngine {
             }
         }
 
-        val tgt = best ?: return
+        // Se não tiver ninguém dentro do FOV, não mostra nada
+        val tgt = best ?: run {
+            targetFound = false
+            currentTargets = emptyList()
+            return
+        }
+
+        targetFound = true
+        currentTargets = targets // Mostra todos que achou enquanto segura o A
 
         if (now - lastShot < delayMs) return
 
