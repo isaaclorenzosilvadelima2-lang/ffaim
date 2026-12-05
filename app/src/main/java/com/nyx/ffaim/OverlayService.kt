@@ -30,14 +30,20 @@ class OverlayService : Service() {
     private lateinit var fabParams: WindowManager.LayoutParams
     private lateinit var aimKey: TextView
     private lateinit var aimKeyParams: WindowManager.LayoutParams
-    private lateinit var statusText: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val updateRunnable = object : Runnable {
         override fun run() {
             fovView.invalidate()
-            statusText.text = AimEngine.serviceStatus
-            handler.postDelayed(this, 33)
+            // Atualiza o texto do botão N para mostrar se a acessibilidade tá on
+            if (AimAccessibilityService.instance != null) {
+                fab.text = "N\n(ON)"
+                fab.setTextColor(Color.GREEN)
+            } else {
+                fab.text = "N\n(OFF)"
+                fab.setTextColor(Color.RED)
+            }
+            handler.postDelayed(this, 500)
         }
     }
 
@@ -73,24 +79,11 @@ class OverlayService : Service() {
         panel.visibility = View.GONE
         dragView(panel, panelParams)
 
-        // Texto de status embaixo do botão N
-        statusText = TextView(this).apply {
-            setTextColor(Color.RED)
-            textSize = 10f
-            text = "Acessibilidade: OFF"
-            gravity = Gravity.CENTER
-        }
-        
-        val fabContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(buildFab())
-            addView(statusText)
-        }
-
+        // O botão N agora é único e tem o texto atualizado
+        fab = buildFab()
         fabParams = WindowManager.LayoutParams(
-            200,
-            200,
+            160,
+            160,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
@@ -99,39 +92,8 @@ class OverlayService : Service() {
             x = 40
             y = 400
         }
-        wm.addView(fabContainer, fabParams)
-        dragView(fabContainer, fabParams)
-        
-        // Como o fab agora tá dentro do container, a lógica de clique tem que ser no container
-        fabContainer.setOnTouchListener { v, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    val startX = fabParams.x
-                    val startY = fabParams.y
-                    val downX = e.rawX
-                    val downY = e.rawY
-                    var moved = false
-                    v.setOnTouchListener { innerV, innerE ->
-                        when (innerE.action) {
-                            MotionEvent.ACTION_MOVE -> {
-                                val dx = innerE.rawX - downX
-                                val dy = innerE.rawY - downY
-                                if (abs(dx) > 8f || abs(dy) > 8f) moved = true
-                                fabParams.x = startX + dx.toInt()
-                                fabParams.y = startY + dy.toInt()
-                                wm.updateViewLayout(v, fabParams)
-                            }
-                            MotionEvent.ACTION_UP -> {
-                                if (!moved) togglePanel()
-                                v.setOnTouchListener(null) // Reseta pro original (isso é um hack simples)
-                            }
-                        }
-                        true
-                    }
-                }
-            }
-            true
-        }
+        wm.addView(fab, fabParams)
+        setupFabTouch()
 
         aimKey = buildAimKey()
         aimKeyParams = WindowManager.LayoutParams(
@@ -157,9 +119,9 @@ class OverlayService : Service() {
     }
 
     private fun buildFab(): TextView = TextView(this).apply {
-        text = "N"
-        setTextColor(Color.WHITE)
-        textSize = 22f
+        text = "N\n(OFF)"
+        setTextColor(Color.RED)
+        textSize = 18f
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -176,6 +138,40 @@ class OverlayService : Service() {
             shape = GradientDrawable.OVAL
             setColor(Color.argb(210, 200, 0, 0))
         }
+    }
+
+    private fun setupFabTouch() {
+        fab.setOnTouchListener(object : View.OnTouchListener {
+            var startX = 0
+            var startY = 0
+            var downX = 0f
+            var downY = 0f
+            var moved = false
+
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = fabParams.x
+                        startY = fabParams.y
+                        downX = e.rawX
+                        downY = e.rawY
+                        moved = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (abs(dx) > 10f || abs(dy) > 10f) moved = true
+                        fabParams.x = startX + dx.toInt()
+                        fabParams.y = startY + dy.toInt()
+                        wm.updateViewLayout(v, fabParams)
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) togglePanel()
+                    }
+                }
+                return true
+            }
+        })
     }
 
     private fun setupAimKeyTouch() {
@@ -200,7 +196,7 @@ class OverlayService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         val dx = e.rawX - downX
                         val dy = e.rawY - downY
-                        if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                        if (abs(dx) > 10f || abs(dy) > 10f) moved = true
                         aimKeyParams.x = startX + dx.toInt()
                         aimKeyParams.y = startY + dy.toInt()
                         wm.updateViewLayout(v, aimKeyParams)
@@ -234,13 +230,10 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX
                     val dy = e.rawY - downY
-                    if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                    if (abs(dx) > 10f || abs(dy) > 10f) moved = true
                     params.x = startX + dx.toInt()
                     params.y = startY + dy.toInt()
                     wm.updateViewLayout(view, params)
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved && view === fab) togglePanel()
                 }
             }
             true
@@ -313,6 +306,7 @@ class OverlayService : Service() {
         handler.removeCallbacks(updateRunnable)
         if (::fovView.isInitialized) wm.removeView(fovView)
         if (::panel.isInitialized) wm.removeView(panel)
+        if (::fab.isInitialized) wm.removeView(fab)
         if (::aimKey.isInitialized) wm.removeView(aimKey)
         super.onDestroy()
     }
