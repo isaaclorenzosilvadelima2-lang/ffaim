@@ -9,9 +9,9 @@ object AimEngine {
 
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.3f 
-    @Volatile var delayMs = 40L 
-    @Volatile var headOffset = 0f
+    @Volatile var smooth = 0.5f 
+    @Volatile var delayMs = 100L 
+    @Volatile var headOffset = 15f
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -22,23 +22,36 @@ object AimEngine {
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
 
     private var lastShot = 0L
+    private var lastTimeTargetFound = 0L // MEMÓRIA DO ESP
 
     fun onFrame(bmp: Bitmap) {
-        // Se soltar o botão A, apaga tudo na tela (economiza bateria e processamento)
+        // Se soltar o botão A, apaga tudo na hora (economiza processamento)
         if (!enabled) {
             targetFound = false
             currentTargets = emptyList()
+            lastTimeTargetFound = 0L
             return
         }
 
         val now = SystemClock.uptimeMillis()
         val targets = Detector.detect(bmp)
-        
-        if (targets.isEmpty()) {
-            targetFound = false
-            currentTargets = emptyList()
-            return
+
+        // LÓGICA DE MEMÓRIA: Se achou, atualiza. Se não achou, mas achou recentemente, segura na tela.
+        if (targets.isNotEmpty()) {
+            targetFound = true
+            currentTargets = targets
+            lastTimeTargetFound = now
+        } else {
+            // Se faz mais de 500ms que não acha nada, aí sim apaga a caixa
+            if (now - lastTimeTargetFound > 500) {
+                targetFound = false
+                currentTargets = emptyList()
+                return
+            }
         }
+
+        // A MIRA SÓ PUXA SE TIVER ALVO NA MEMÓRIA
+        if (currentTargets.isEmpty()) return
 
         val ccx = captureW / 2f
         val ccy = captureH / 2f
@@ -47,7 +60,7 @@ object AimEngine {
         var best: Detector.Target? = null
         var bestDist = Float.MAX_VALUE
 
-        for (t in targets) {
+        for (t in currentTargets) {
             val hx = t.x
             val hy = t.yBottom + headOffset
             val d = hypot(hx - ccx, hy - ccy)
@@ -57,15 +70,7 @@ object AimEngine {
             }
         }
 
-        // Se não tiver ninguém dentro do FOV, não mostra nada
-        val tgt = best ?: run {
-            targetFound = false
-            currentTargets = emptyList()
-            return
-        }
-
-        targetFound = true
-        currentTargets = targets // Mostra todos que achou enquanto segura o A
+        val tgt = best ?: return
 
         if (now - lastShot < delayMs) return
 
@@ -78,7 +83,8 @@ object AimEngine {
 
         if (abs(dx) < 3f && abs(dy) < 3f) return
 
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 20L)
+        // Aumentei a duração do gesto para 60L (60 milissegundos)
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 60L)
         lastShot = now
     }
 }
