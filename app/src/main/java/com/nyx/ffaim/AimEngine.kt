@@ -8,9 +8,9 @@ import kotlin.math.hypot
 object AimEngine {
 
     @Volatile var enabled = false
-    @Volatile var fovPx = 220f
+    @Volatile var fovPx = 300f 
     @Volatile var smooth = 0.5f 
-    @Volatile var delayMs = 100L 
+    @Volatile var delayMs = 50L 
     @Volatile var headOffset = 15f
 
     @Volatile var screenW = 1080
@@ -22,10 +22,10 @@ object AimEngine {
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
 
     private var lastShot = 0L
-    private var lastTimeTargetFound = 0L // MEMÓRIA DO ESP
+    private var lastTimeTargetFound = 0L
 
     fun onFrame(bmp: Bitmap) {
-        // Se soltar o botão A, apaga tudo na hora (economiza processamento)
+        // 1. Se você SOLTAR o botão A, tudo apaga na mesma hora!
         if (!enabled) {
             targetFound = false
             currentTargets = emptyList()
@@ -36,21 +36,20 @@ object AimEngine {
         val now = SystemClock.uptimeMillis()
         val targets = Detector.detect(bmp)
 
-        // LÓGICA DE MEMÓRIA: Se achou, atualiza. Se não achou, mas achou recentemente, segura na tela.
+        // 2. Se achar o inimigo, atualiza a posição e a memória
         if (targets.isNotEmpty()) {
             targetFound = true
             currentTargets = targets
             lastTimeTargetFound = now
         } else {
-            // Se faz mais de 500ms que não acha nada, aí sim apaga a caixa
-            if (now - lastTimeTargetFound > 500) {
+            // 3. Se NÃO achar, mas você tá segurando o botão, mantém a caixa e a mira no último lugar por 3 SEGUNDOS
+            if (now - lastTimeTargetFound > 3000) {
                 targetFound = false
                 currentTargets = emptyList()
                 return
             }
         }
 
-        // A MIRA SÓ PUXA SE TIVER ALVO NA MEMÓRIA
         if (currentTargets.isEmpty()) return
 
         val ccx = captureW / 2f
@@ -78,13 +77,16 @@ object AimEngine {
         val sy = tgt.yBottom * (screenH.toFloat() / captureH)
         val scx = screenW / 2f
         val scy = screenH / 2f
+        
         val dx = (sx - scx) * smooth
         val dy = (sy - scy) * smooth
 
-        if (abs(dx) < 3f && abs(dy) < 3f) return
+        // 4. Se a mira já estiver quase na cabeça, não faz nada (deixa você controlar)
+        // Mas se estiver longe, puxa com força.
+        if (abs(dx) < 5f && abs(dy) < 5f) return
 
-        // Aumentei a duração do gesto para 60L (60 milissegundos)
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 60L)
+        // Manda o dedo fantasma deslizar. (Duração de 50ms pra ser rápido)
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 50L)
         lastShot = now
     }
 }
