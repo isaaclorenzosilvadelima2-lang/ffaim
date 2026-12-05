@@ -8,10 +8,10 @@ import kotlin.math.hypot
 object AimEngine {
 
     @Volatile var enabled = false
-    @Volatile var fovPx = 150f // FOV menor, só pega o que tá perto da mira
-    @Volatile var smooth = 0.3f // Puxão rápido
-    @Volatile var delayMs = 0L
-    @Volatile var headOffset = 0f // 0 significa puxar pro final do nome (cabeça)
+    @Volatile var fovPx = 220f
+    @Volatile var smooth = 0.3f 
+    @Volatile var delayMs = 40L // 40ms de delay pra não travar o toque do celular
+    @Volatile var headOffset = 0f
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -22,6 +22,7 @@ object AimEngine {
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
 
     private var lastShot = 0L
+    private var lastTargetTime = 0L // Memória da caixa
 
     fun onFrame(bmp: Bitmap) {
         if (!enabled) {
@@ -30,16 +31,21 @@ object AimEngine {
             return
         }
 
+        val now = SystemClock.uptimeMillis()
         val targets = Detector.detect(bmp)
+
+        // Se não achou ninguém na tela
         if (targets.isEmpty()) {
-            targetFound = false
-            currentTargets = emptyList()
+            // Mas se achou há menos de 400ms, segura a caixa na tela pra não piscar
+            if (now - lastTargetTime > 400) {
+                targetFound = false
+                currentTargets = emptyList()
+            }
             return
         }
 
         val ccx = captureW / 2f
         val ccy = captureH / 2f
-        // Converte o FOV da tela pra resolução de captura
         val fovCap = fovPx * (captureW.toFloat() / screenW)
 
         var best: Detector.Target? = null
@@ -49,40 +55,30 @@ object AimEngine {
             val hx = t.x
             val hy = t.yBottom + headOffset
             val d = hypot(hx - ccx, hy - ccy)
-            
-            // Só considera se estiver DENTRO do círculo verde
             if (d <= fovCap && d < bestDist) {
                 bestDist = d
                 best = Detector.Target(hx, hy, t.weight)
             }
         }
 
-        val tgt = best ?: run {
-            targetFound = false
-            currentTargets = emptyList()
-            return
-        }
+        val tgt = best ?: return
 
         targetFound = true
-        currentTargets = listOf(tgt) // Manda só o alvo principal pro desenho
+        currentTargets = listOf(tgt)
+        lastTargetTime = now // Salva o tempo que achou o inimigo
 
-        val now = SystemClock.uptimeMillis()
+        // Trava de segurança: só puxa a mira se o delay passou
         if (now - lastShot < delayMs) return
 
-        // Converte de volta pra resolução da tela
         val sx = tgt.x * (screenW.toFloat() / captureW)
         val sy = tgt.yBottom * (screenH.toFloat() / captureH)
         val scx = screenW / 2f
         val scy = screenH / 2f
-        
-        // Calcula a distância que o dedo tem que deslizar
         val dx = (sx - scx) * smooth
         val dy = (sy - scy) * smooth
 
-        // Se a distância for muito pequena, não faz nada (evita tremedeira)
-        if (abs(dx) < 5f && abs(dy) < 5f) return
+        if (abs(dx) < 3f && abs(dy) < 3f) return
 
-        // Gesto rápido de 20 milissegundos para o jogo registrar
         AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 20L)
         lastShot = now
     }
