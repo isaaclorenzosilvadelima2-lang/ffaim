@@ -5,8 +5,8 @@ import kotlin.math.hypot
 
 object Detector {
     private const val STRIDE = 2 
-    private const val CELL = 8
-    private const val MIN_HITS = 3
+    private const val CELL = 4 // Blocos menores pra achar coisas finas
+    private const val MIN_HITS = 2
 
     data class Target(val x: Float, val yBottom: Float, val weight: Int)
 
@@ -30,16 +30,12 @@ object Detector {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
                 
-                // FILTRO CIRÚRGICO: Vermelho vivo (Nome dos inimigos)
-                // Exige R muito alto e G/B muito baixos pra não pegar madeira ou laranja
-                if (r > 180 && g < 60 && b < 60 && r - g > 120 && r - b > 120) {
-                    // Ignora o topo (HUD) e o fundo (Controles)
-                    if (y > h * 0.15 && y < h * 0.75) {
-                        val i = (y / CELL) * cols + (x / CELL)
-                        hits[i]++
-                        sumX[i] += x.toFloat()
-                        if (y > maxY[i]) maxY[i] = y
-                    }
+                // FILTRO DA NAME TAG: Vermelho puro, ignora o laranja da madeira
+                if (r > 150 && g < 80 && b < 80) {
+                    val i = (y / CELL) * cols + (x / CELL)
+                    hits[i]++
+                    sumX[i] += x.toFloat()
+                    if (y > maxY[i]) maxY[i] = y
                 }
                 x += STRIDE
             }
@@ -67,7 +63,7 @@ object Detector {
             used[i] = true
             for (j in i + 1 until list.size) {
                 if (used[j]) continue
-                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 3f) {
+                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 5f) {
                     cx = (cx * wsum + list[j].x * list[j].weight) / (wsum + list[j].weight)
                     by = maxOf(by, list[j].yBottom)
                     wsum += list[j].weight
