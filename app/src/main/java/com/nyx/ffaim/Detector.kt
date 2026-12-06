@@ -30,7 +30,8 @@ object Detector {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
                 
-                if (r > 150 && g < 100 && b < 100 && r - g > 60 && r - b > 60) {
+                // Filtro mais aberto: pega vermelho escuro, claro e laranja avermelhado
+                if (r > 120 && g < 130 && b < 130 && r - g > 40 && r - b > 40) {
                     val i = (y / CELL) * cols + (x / CELL)
                     hits[i]++
                     sumX[i] += x.toFloat()
