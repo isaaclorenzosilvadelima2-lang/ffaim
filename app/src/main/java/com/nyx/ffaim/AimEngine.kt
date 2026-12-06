@@ -7,7 +7,7 @@ import kotlin.math.hypot
 
 object AimEngine {
 
-    @Volatile var enabled = false // Só pra mira
+    @Volatile var enabled = false
     @Volatile var fovPx = 220f
     @Volatile var smooth = 0.5f 
     @Volatile var delayMs = 50L 
@@ -20,28 +20,34 @@ object AimEngine {
 
     @Volatile var targetFound = false
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
+    
+    // VARIÁVEL DE DEBUG
+    @Volatile var debugCount = 0
+    @Volatile var debugAccessibility = false
 
     private var lastShot = 0L
     private var lastTimeTargetFound = 0L
 
     fun onFrame(bmp: Bitmap) {
         val now = SystemClock.uptimeMillis()
-        val targets = Detector.detect(bmp)
+        
+        // Atualiza status
+        debugAccessibility = AimAccessibilityService.instance != null
 
-        // 1. LÓGICA DO ESP (SEMPRE ATIVA, ignora o botão A)
+        val targets = Detector.detect(bmp)
+        debugCount = targets.size
+
         if (targets.isNotEmpty()) {
             targetFound = true
             currentTargets = targets
             lastTimeTargetFound = now
         } else {
-            // Memória de 1.5 segundos pra não piscar
-            if (now - lastTimeTargetFound > 1500) {
+            if (now - lastTimeTargetFound > 1000) {
                 targetFound = false
                 currentTargets = emptyList()
             }
         }
 
-        // 2. LÓGICA DA MIRA (SÓ FUNCIONA SE APERTAR O BOTÃO A)
         if (!enabled) return
         if (currentTargets.isEmpty()) return
 
@@ -63,7 +69,6 @@ object AimEngine {
         }
 
         val tgt = best ?: return
-
         if (now - lastShot < delayMs) return
 
         val sx = tgt.x * (screenW.toFloat() / captureW)
