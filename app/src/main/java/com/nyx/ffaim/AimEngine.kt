@@ -21,39 +21,43 @@ object AimEngine {
     @Volatile var targetFound = false
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
     
-    // VARIÁVEL DE DEBUG
     @Volatile var debugCount = 0
     @Volatile var debugAccessibility = false
 
     private var lastShot = 0L
-    private var lastTimeTargetFound = 0L
 
     fun onFrame(bmp: Bitmap) {
         val now = SystemClock.uptimeMillis()
-        
-        // Atualiza status
         debugAccessibility = AimAccessibilityService.instance != null
 
         val targets = Detector.detect(bmp)
-        debugCount = targets.size
+        
+        val ccx = captureW / 2f
+        val ccy = captureH / 2f
+        val fovCap = fovPx * (captureW.toFloat() / screenW)
 
-        if (targets.isNotEmpty()) {
-            targetFound = true
-            currentTargets = targets
-            lastTimeTargetFound = now
-        } else {
-            if (now - lastTimeTargetFound > 1000) {
-                targetFound = false
-                currentTargets = emptyList()
+        // FILTRO: Só aceita alvos que estão DENTRO do círculo do FOV
+        val validTargets = ArrayList<Detector.Target>()
+        for (t in targets) {
+            val d = hypot(t.x - ccx, t.yBottom - ccy)
+            if (d <= fovCap) {
+                validTargets.add(t)
             }
+        }
+
+        debugCount = validTargets.size
+
+        if (validTargets.isNotEmpty()) {
+            targetFound = true
+            // Pega no máximo 3 alvos pra não travar o celular desenhando caixa
+            currentTargets = validTargets.sortedBy { hypot(it.x - ccx, it.yBottom - ccy) }.take(3)
+        } else {
+            targetFound = false
+            currentTargets = emptyList()
         }
 
         if (!enabled) return
         if (currentTargets.isEmpty()) return
-
-        val ccx = captureW / 2f
-        val ccy = captureH / 2f
-        val fovCap = fovPx * (captureW.toFloat() / screenW)
 
         var best: Detector.Target? = null
         var bestDist = Float.MAX_VALUE
@@ -62,7 +66,7 @@ object AimEngine {
             val hx = t.x
             val hy = t.yBottom + headOffset
             val d = hypot(hx - ccx, hy - ccy)
-            if (d <= fovCap && d < bestDist) {
+            if (d < bestDist) {
                 bestDist = d
                 best = Detector.Target(hx, hy, t.weight)
             }
