@@ -30,6 +30,8 @@ class OverlayService : Service() {
     private lateinit var fabParams: WindowManager.LayoutParams
     private lateinit var aimKey: TextView
     private lateinit var aimKeyParams: WindowManager.LayoutParams
+    private lateinit var debugText: TextView
+    private lateinit var debugParams: WindowManager.LayoutParams
 
     private val handler = Handler(Looper.getMainLooper())
     private val updateRunnable = object : Runnable {
@@ -42,7 +44,10 @@ class OverlayService : Service() {
                 fab.text = "N\n(OFF)"
                 fab.setTextColor(Color.RED)
             }
-            handler.postDelayed(this, 500)
+            // Atualiza texto de debug gigante
+            val accStatus = if (AimEngine.debugAccessibility) "ACC:OK" else "ACC:FALHA"
+            debugText.text = "ALVOS: ${AimEngine.debugCount}\n$accStatus"
+            handler.postDelayed(this, 100)
         }
     }
 
@@ -62,9 +67,29 @@ class OverlayService : Service() {
         )
         wm.addView(fovView, fovParams)
 
+        // TEXTO DE DEBUG GIGANTE NO TOPO DA TELA
+        debugText = TextView(this).apply {
+            setTextColor(Color.RED)
+            textSize = 24f
+            text = "ALVOS: 0\nACC:FALHA"
+            setBackgroundColor(Color.argb(180, 0, 0, 0))
+            setPadding(20, 20, 20, 20)
+        }
+        debugParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = 100
+        }
+        wm.addView(debugText, debugParams)
+
         panel = buildPanel()
         panelParams = WindowManager.LayoutParams(
-            650,
+            600,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -72,7 +97,7 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 40
-            y = 200
+            y = 260
         }
         wm.addView(panel, panelParams)
         panel.visibility = View.GONE
@@ -80,30 +105,26 @@ class OverlayService : Service() {
 
         fab = buildFab()
         fabParams = WindowManager.LayoutParams(
-            160,
-            160,
+            160, 160,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 40
-            y = 400
+            x = 40; y = 400
         }
         wm.addView(fab, fabParams)
         setupFabTouch()
 
         aimKey = buildAimKey()
         aimKeyParams = WindowManager.LayoutParams(
-            140,
-            140,
+            140, 140,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 40
-            y = 600
+            x = 40; y = 600
         }
         wm.addView(aimKey, aimKeyParams)
         setupAimKeyTouch()
@@ -112,8 +133,7 @@ class OverlayService : Service() {
     }
 
     private fun togglePanel() {
-        panel.visibility =
-            if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
     }
 
     private fun buildFab(): TextView = TextView(this).apply {
@@ -140,32 +160,20 @@ class OverlayService : Service() {
 
     private fun setupFabTouch() {
         fab.setOnTouchListener(object : View.OnTouchListener {
-            var startX = 0
-            var startY = 0
-            var downX = 0f
-            var downY = 0f
-            var moved = false
-
+            var startX = 0; var startY = 0; var downX = 0f; var downY = 0f; var moved = false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        startX = fabParams.x
-                        startY = fabParams.y
-                        downX = e.rawX
-                        downY = e.rawY
-                        moved = false
+                        startX = fabParams.x; startY = fabParams.y
+                        downX = e.rawX; downY = e.rawY; moved = false
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = e.rawX - downX
-                        val dy = e.rawY - downY
+                        val dx = e.rawX - downX; val dy = e.rawY - downY
                         if (abs(dx) > 10f || abs(dy) > 10f) moved = true
-                        fabParams.x = startX + dx.toInt()
-                        fabParams.y = startY + dy.toInt()
+                        fabParams.x = startX + dx.toInt(); fabParams.y = startY + dy.toInt()
                         wm.updateViewLayout(v, fabParams)
                     }
-                    MotionEvent.ACTION_UP -> {
-                        if (!moved) togglePanel()
-                    }
+                    MotionEvent.ACTION_UP -> { if (!moved) togglePanel() }
                 }
                 return true
             }
@@ -174,34 +182,22 @@ class OverlayService : Service() {
 
     private fun setupAimKeyTouch() {
         aimKey.setOnTouchListener(object : View.OnTouchListener {
-            var startX = 0
-            var startY = 0
-            var downX = 0f
-            var downY = 0f
-            var moved = false
-
+            var startX = 0; var startY = 0; var downX = 0f; var downY = 0f; var moved = false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        startX = aimKeyParams.x
-                        startY = aimKeyParams.y
-                        downX = e.rawX
-                        downY = e.rawY
-                        moved = false
-                        AimEngine.enabled = true
-                        aimKey.alpha = 0.5f
+                        startX = aimKeyParams.x; startY = aimKeyParams.y
+                        downX = e.rawX; downY = e.rawY; moved = false
+                        AimEngine.enabled = true; aimKey.alpha = 0.5f
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = e.rawX - downX
-                        val dy = e.rawY - downY
+                        val dx = e.rawX - downX; val dy = e.rawY - downY
                         if (abs(dx) > 10f || abs(dy) > 10f) moved = true
-                        aimKeyParams.x = startX + dx.toInt()
-                        aimKeyParams.y = startY + dy.toInt()
+                        aimKeyParams.x = startX + dx.toInt(); aimKeyParams.y = startY + dy.toInt()
                         wm.updateViewLayout(v, aimKeyParams)
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        AimEngine.enabled = false
-                        aimKey.alpha = 1.0f
+                        AimEngine.enabled = false; aimKey.alpha = 1.0f
                     }
                 }
                 return true
@@ -210,27 +206,17 @@ class OverlayService : Service() {
     }
 
     private fun dragView(view: View, params: WindowManager.LayoutParams) {
-        var startX = 0
-        var startY = 0
-        var downX = 0f
-        var downY = 0f
-        var moved = false
-
+        var startX = 0; var startY = 0; var downX = 0f; var downY = 0f; var moved = false
         view.setOnTouchListener { v, e ->
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    startX = params.x
-                    startY = params.y
-                    downX = e.rawX
-                    downY = e.rawY
-                    moved = false
+                    startX = params.x; startY = params.y
+                    downX = e.rawX; downY = e.rawY; moved = false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - downX
-                    val dy = e.rawY - downY
+                    val dx = e.rawX - downX; val dy = e.rawY - downY
                     if (abs(dx) > 10f || abs(dy) > 10f) moved = true
-                    params.x = startX + dx.toInt()
-                    params.y = startY + dy.toInt()
+                    params.x = startX + dx.toInt(); params.y = startY + dy.toInt()
                     wm.updateViewLayout(view, params)
                 }
             }
@@ -244,74 +230,34 @@ class OverlayService : Service() {
             setPadding(28, 28, 28, 28)
             setBackgroundColor(Color.argb(185, 10, 10, 10))
         }
-
         val fovLabel = addLabel(ll, "FOV")
         ll.addView(SeekBar(this).apply {
-            max = 500
-            progress = 220
-            fovLabel.text = "FOV: 220"
+            max = 500; progress = 220; fovLabel.text = "FOV: 220"
             setOnSeekBarChangeListener(seek { p ->
-                AimEngine.fovPx = p.toFloat()
-                fovView.radius = p.toFloat()
-                fovView.invalidate()
-                fovLabel.text = "FOV: $p"
+                AimEngine.fovPx = p.toFloat(); fovView.radius = p.toFloat()
+                fovView.invalidate(); fovLabel.text = "FOV: $p"
             })
         })
-
-        val opLabel = addLabel(ll, "Opacidade")
-        ll.addView(SeekBar(this).apply {
-            max = 255
-            progress = 210
-            opLabel.text = "Opacidade: 210"
-            setOnSeekBarChangeListener(seek { p ->
-                fovView.alpha = p
-                fovView.invalidate()
-                opLabel.text = "Opacidade: $p"
-            })
-        })
-
         val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
-            max = 100
-            progress = 30
-            smoothLabel.text = "Smooth: 30"
+            max = 100; progress = 50; smoothLabel.text = "Smooth: 50"
             setOnSeekBarChangeListener(seek { p -> 
-                AimEngine.smooth = p / 100f 
-                smoothLabel.text = "Smooth: $p"
+                AimEngine.smooth = p / 100f; smoothLabel.text = "Smooth: $p"
             })
         })
-
-        val delayLabel = addLabel(ll, "Delay (ms)")
-        ll.addView(SeekBar(this).apply {
-            max = 300
-            progress = 40
-            delayLabel.text = "Delay (ms): 40"
-            setOnSeekBarChangeListener(seek { p -> 
-                AimEngine.delayMs = p.toLong() 
-                delayLabel.text = "Delay (ms): $p"
-            })
-        })
-
         val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
-            max = 80
-            progress = 0
-            headLabel.text = "Head offset: 0"
+            max = 80; progress = 15; headLabel.text = "Head offset: 15"
             setOnSeekBarChangeListener(seek { p -> 
-                AimEngine.headOffset = p.toFloat() 
-                headLabel.text = "Head offset: $p"
+                AimEngine.headOffset = p.toFloat(); headLabel.text = "Head offset: $p"
             })
         })
-
         return ll
     }
 
     private fun addLabel(parent: LinearLayout, text: String): TextView {
         val tv = TextView(this).apply {
-            this.text = text
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            setPadding(0, 15, 0, 5)
+            this.text = text; setTextColor(Color.WHITE); textSize = 14f; setPadding(0, 15, 0, 5)
         }
         parent.addView(tv)
         return tv
@@ -329,6 +275,7 @@ class OverlayService : Service() {
         if (::panel.isInitialized) wm.removeView(panel)
         if (::fab.isInitialized) wm.removeView(fab)
         if (::aimKey.isInitialized) wm.removeView(aimKey)
+        if (::debugText.isInitialized) wm.removeView(debugText)
         super.onDestroy()
     }
 
@@ -338,56 +285,26 @@ class OverlayService : Service() {
 class FovView(context: Context) : View(context) {
     var radius = 220f
     var alpha = 210
-    
-    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 4f
-    }
-    
-    private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 4f
-        color = Color.RED
-    }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
-        color = Color.RED
-    }
-    private val healthBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.GREEN
-    }
+    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
+    private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.RED }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.RED }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        
-        if (AimEngine.targetFound) {
-            fovPaint.color = Color.argb(alpha, 255, 0, 0)
-        } else {
-            fovPaint.color = Color.argb(alpha, 0, 255, 120)
-        }
+        if (AimEngine.targetFound) { fovPaint.color = Color.argb(alpha, 255, 0, 0) }
+        else { fovPaint.color = Color.argb(alpha, 0, 255, 120) }
         canvas.drawCircle(width / 2f, height / 2f, radius, fovPaint)
         
         val scaleX = width.toFloat() / AimEngine.captureW
         val scaleY = height.toFloat() / AimEngine.captureH
         
-        // Desenha a caixa em TODOS os alvos encontrados, não só no principal
         for (t in AimEngine.currentTargets) {
             val cx = t.x * scaleX
             val cy = (t.yBottom + AimEngine.headOffset) * scaleY
-            
-            val boxWidth = 120f
-            val boxHeight = 250f
-            
-            val left = cx - boxWidth / 2
-            val top = cy - boxHeight / 2
-            val right = cx + boxWidth / 2
-            val bottom = cy + boxHeight / 2
-            
+            val left = cx - 60f; val top = cy - 125f
+            val right = cx + 60f; val bottom = cy + 125f
             canvas.drawRect(left, top, right, bottom, boxPaint)
             canvas.drawLine(width / 2f, height.toFloat(), cx, bottom, linePaint)
-            canvas.drawRect(right + 5f, top, right + 12f, bottom, healthBarPaint)
         }
     }
 }
