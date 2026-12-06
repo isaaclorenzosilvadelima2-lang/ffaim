@@ -8,7 +8,7 @@ import kotlin.math.hypot
 object AimEngine {
 
     @Volatile var enabled = false
-    @Volatile var fovPx = 300f 
+    @Volatile var fovPx = 220f
     @Volatile var smooth = 0.5f 
     @Volatile var delayMs = 50L 
     @Volatile var headOffset = 15f
@@ -25,7 +25,7 @@ object AimEngine {
     private var lastTimeTargetFound = 0L
 
     fun onFrame(bmp: Bitmap) {
-        // 1. Se você SOLTAR o botão A, tudo apaga na mesma hora!
+        // Se soltar o botão A, apaga tudo na hora
         if (!enabled) {
             targetFound = false
             currentTargets = emptyList()
@@ -36,13 +36,12 @@ object AimEngine {
         val now = SystemClock.uptimeMillis()
         val targets = Detector.detect(bmp)
 
-        // 2. Se achar o inimigo, atualiza a posição e a memória
         if (targets.isNotEmpty()) {
             targetFound = true
             currentTargets = targets
             lastTimeTargetFound = now
         } else {
-            // 3. Se NÃO achar, mas você tá segurando o botão, mantém a caixa e a mira no último lugar por 3 SEGUNDOS
+            // Memória de 3 segundos pra não piscar enquanto segura o A
             if (now - lastTimeTargetFound > 3000) {
                 targetFound = false
                 currentTargets = emptyList()
@@ -81,11 +80,8 @@ object AimEngine {
         val dx = (sx - scx) * smooth
         val dy = (sy - scy) * smooth
 
-        // 4. Se a mira já estiver quase na cabeça, não faz nada (deixa você controlar)
-        // Mas se estiver longe, puxa com força.
         if (abs(dx) < 5f && abs(dy) < 5f) return
 
-        // Manda o dedo fantasma deslizar. (Duração de 50ms pra ser rápido)
         AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 50L)
         lastShot = now
     }
