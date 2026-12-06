@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import kotlin.math.hypot
 
 object Detector {
-
     private const val STRIDE = 2
     private const val CELL = 8
     private const val MIN_HITS = 3
@@ -31,8 +30,7 @@ object Detector {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
                 
-                // Pegando vermelho puro e um pouco do laranja/rosa escuro que a compressão do vídeo cria
-                if (r > 140 && g < 120 && b < 120 && r - g > 50 && r - b > 50) {
+                if (r > 150 && g < 100 && b < 100 && r - g > 60 && r - b > 60) {
                     val i = (y / CELL) * cols + (x / CELL)
                     hits[i]++
                     sumX[i] += x.toFloat()
@@ -64,7 +62,7 @@ object Detector {
             used[i] = true
             for (j in i + 1 until list.size) {
                 if (used[j]) continue
-                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 4f) {
+                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 3f) {
                     cx = (cx * wsum + list[j].x * list[j].weight) / (wsum + list[j].weight)
                     by = maxOf(by, list[j].yBottom)
                     wsum += list[j].weight
