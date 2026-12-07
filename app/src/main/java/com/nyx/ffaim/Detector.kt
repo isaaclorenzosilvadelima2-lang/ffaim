@@ -5,7 +5,7 @@ import kotlin.math.hypot
 
 object Detector {
     private const val STRIDE = 2 
-    private const val CELL = 4 // Blocos menores pra achar coisas finas
+    private const val CELL = 6
     private const val MIN_HITS = 2
 
     data class Target(val x: Float, val yBottom: Float, val weight: Int)
@@ -30,8 +30,8 @@ object Detector {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
                 
-                // FILTRO DA NAME TAG: Vermelho puro, ignora o laranja da madeira
-                if (r > 150 && g < 80 && b < 80) {
+                // FILTRO CIRÚRGICO: Só aceita vermelho vivo (ignora laranja de gel, madeira, etc)
+                if (r > 190 && g < 50 && b < 50 && r - g > 130 && r - b > 130) {
                     val i = (y / CELL) * cols + (x / CELL)
                     hits[i]++
                     sumX[i] += x.toFloat()
@@ -63,7 +63,7 @@ object Detector {
             used[i] = true
             for (j in i + 1 until list.size) {
                 if (used[j]) continue
-                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 5f) {
+                if (hypot(list[j].x - cx, list[j].yBottom - by) < CELL * 4f) {
                     cx = (cx * wsum + list[j].x * list[j].weight) / (wsum + list[j].weight)
                     by = maxOf(by, list[j].yBottom)
                     wsum += list[j].weight
