@@ -9,9 +9,9 @@ object AimEngine {
 
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.5f 
-    @Volatile var delayMs = 30L 
-    @Volatile var headOffset = 15f
+    @Volatile var smooth = 0.8f 
+    @Volatile var delayMs = 100L 
+    @Volatile var headOffset = 30f // Aumentei o offset pra puxar na cabeça
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -36,7 +36,6 @@ object AimEngine {
         val ccy = captureH / 2f
         val fovCap = fovPx * (captureW.toFloat() / screenW)
 
-        // 1. FILTRA SÓ QUEM TÁ DENTRO DO CÍRCULO (Pro ESP e pra Mira)
         val validTargets = ArrayList<Detector.Target>()
         for (t in targets) {
             val d = hypot(t.x - ccx, t.yBottom - ccy)
@@ -49,18 +48,15 @@ object AimEngine {
 
         if (validTargets.isNotEmpty()) {
             targetFound = true
-            // Pega no máximo 3 alvos pra não lotar a tela de caixas
             currentTargets = validTargets.sortedBy { hypot(it.x - ccx, it.yBottom - ccy) }.take(3)
         } else {
             targetFound = false
             currentTargets = emptyList()
         }
 
-        // 2. LÓGICA DA MIRA (SÓ FUNCIONA SE APERTAR O BOTÃO A)
         if (!enabled) return
         if (currentTargets.isEmpty()) return
 
-        // Pega o alvo mais próximo do centro
         val tgt = currentTargets.first() 
 
         if (now - lastShot < delayMs) return
@@ -70,13 +66,16 @@ object AimEngine {
         val scx = screenW / 2f
         val scy = screenH / 2f
         
-        val dx = (sx - scx) * smooth
-        val dy = (sy - scy) * smooth
+        var dx = (sx - scx) * smooth
+        var dy = (sy - scy) * smooth
 
-        if (abs(dx) < 3f && abs(dy) < 3f) return
+        // SE O PUXÃO FOR MUITO PEQUENO, FORÇA UM PUXÃO DE 20 PIXELS
+        // (O celular ignora toques de 1 ou 2 pixels, então isso garante que ele mexa)
+        if (abs(dx) < 20f && dx != 0f) dx = if (dx > 0) 20f else -20f
+        if (abs(dy) < 20f && dy != 0f) dy = if (dy > 0) 20f else -20f
 
-        // Dedo fantasma puxa a mira
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 40L)
+        // Manda o toque durar 100 milissegundos (tempo de sobra pro jogo registrar)
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 100L)
         lastShot = now
     }
 }
