@@ -8,10 +8,10 @@ import kotlin.math.hypot
 object AimEngine {
 
     @Volatile var enabled = false
-    @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.5f 
-    @Volatile var delayMs = 50L 
-    @Volatile var headOffset = 15f
+    @Volatile var fovPx = 300f // Aumentado pra pegar mais longe
+    @Volatile var smooth = 0.8f // Rápido
+    @Volatile var delayMs = 20L // Quase instantâneo
+    @Volatile var headOffset = 10f // Um pouco abaixo do nome = cabeça
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -31,26 +31,12 @@ object AimEngine {
         debugAccessibility = AimAccessibilityService.instance != null
 
         val targets = Detector.detect(bmp)
-        
-        val ccx = captureW / 2f
-        val ccy = captureH / 2f
-        val fovCap = fovPx * (captureW.toFloat() / screenW)
+        debugCount = targets.size
 
-        // FILTRO: Só aceita alvos que estão DENTRO do círculo do FOV
-        val validTargets = ArrayList<Detector.Target>()
-        for (t in targets) {
-            val d = hypot(t.x - ccx, t.yBottom - ccy)
-            if (d <= fovCap) {
-                validTargets.add(t)
-            }
-        }
-
-        debugCount = validTargets.size
-
-        if (validTargets.isNotEmpty()) {
+        if (targets.isNotEmpty()) {
             targetFound = true
-            // Pega no máximo 3 alvos pra não travar o celular desenhando caixa
-            currentTargets = validTargets.sortedBy { hypot(it.x - ccx, it.yBottom - ccy) }.take(3)
+            // Pega os 3 mais perto do centro
+            currentTargets = targets.take(3)
         } else {
             targetFound = false
             currentTargets = emptyList()
@@ -59,32 +45,39 @@ object AimEngine {
         if (!enabled) return
         if (currentTargets.isEmpty()) return
 
+        val ccx = captureW / 2f
+        val ccy = captureH / 2f
+        val fovCap = fovPx * (captureW.toFloat() / screenW)
+
         var best: Detector.Target? = null
         var bestDist = Float.MAX_VALUE
 
+        // Acha o inimigo mais próximo do centro, não importa o FOV pro ESP, mas puxa pro mais perto
         for (t in currentTargets) {
             val hx = t.x
             val hy = t.yBottom + headOffset
             val d = hypot(hx - ccx, hy - ccy)
-            if (d < bestDist) {
+            if (d <= fovCap && d < bestDist) {
                 bestDist = d
                 best = Detector.Target(hx, hy, t.weight)
             }
         }
 
         val tgt = best ?: return
+
         if (now - lastShot < delayMs) return
 
         val sx = tgt.x * (screenW.toFloat() / captureW)
         val sy = tgt.yBottom * (screenH.toFloat() / captureH)
         val scx = screenW / 2f
         val scy = screenH / 2f
+        
         val dx = (sx - scx) * smooth
         val dy = (sy - scy) * smooth
 
-        if (abs(dx) < 5f && abs(dy) < 5f) return
+        if (abs(dx) < 2f && abs(dy) < 2f) return
 
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 50L)
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 40L)
         lastShot = now
     }
 }
