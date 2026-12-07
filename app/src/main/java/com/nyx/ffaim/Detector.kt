@@ -6,7 +6,7 @@ import kotlin.math.hypot
 object Detector {
     private const val STRIDE = 2 
     private const val CELL = 6
-    private const val MIN_HITS = 2
+    private const val MIN_HITS = 3
 
     data class Target(val x: Float, val yBottom: Float, val weight: Int)
 
@@ -30,8 +30,8 @@ object Detector {
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
                 
-                // FILTRO CIRÚRGICO: Só aceita vermelho vivo (ignora laranja de gel, madeira, etc)
-                if (r > 190 && g < 50 && b < 50 && r - g > 130 && r - b > 130) {
+                // Filtro perfeito: exige vermelho forte e Verde/Azul baixos (ignora laranja)
+                if (r > 140 && g < 100 && b < 100 && r - g > 60 && r - b > 60) {
                     val i = (y / CELL) * cols + (x / CELL)
                     hits[i]++
                     sumX[i] += x.toFloat()
