@@ -10,8 +10,8 @@ object AimEngine {
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
     @Volatile var smooth = 0.8f 
-    @Volatile var delayMs = 100L 
-    @Volatile var headOffset = 30f // Aumentei o offset pra puxar na cabeça
+    @Volatile var delayMs = 50L 
+    @Volatile var headOffset = 30f
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -22,14 +22,11 @@ object AimEngine {
     @Volatile var currentTargets: List<Detector.Target> = emptyList()
     
     @Volatile var debugCount = 0
-    @Volatile var debugAccessibility = false
 
     private var lastShot = 0L
 
     fun onFrame(bmp: Bitmap) {
         val now = SystemClock.uptimeMillis()
-        debugAccessibility = AimAccessibilityService.instance != null
-
         val targets = Detector.detect(bmp)
         
         val ccx = captureW / 2f
@@ -54,6 +51,7 @@ object AimEngine {
             currentTargets = emptyList()
         }
 
+        // Só puxa a mira se você estiver segurando o botão A
         if (!enabled) return
         if (currentTargets.isEmpty()) return
 
@@ -69,13 +67,16 @@ object AimEngine {
         var dx = (sx - scx) * smooth
         var dy = (sy - scy) * smooth
 
-        // SE O PUXÃO FOR MUITO PEQUENO, FORÇA UM PUXÃO DE 20 PIXELS
-        // (O celular ignora toques de 1 ou 2 pixels, então isso garante que ele mexa)
+        // Força um puxão mínimo de 20 pixels se estiver muito perto
         if (abs(dx) < 20f && dx != 0f) dx = if (dx > 0) 20f else -20f
         if (abs(dy) < 20f && dy != 0f) dy = if (dy > 0) 20f else -20f
 
-        // Manda o toque durar 100 milissegundos (tempo de sobra pro jogo registrar)
-        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 100L)
+        // Manda o Shizuku injetar o toque na raiz do sistema
+        val endX = (scx + dx).toInt()
+        val endY = (scy + dy).toInt()
+        
+        ShizukuShell.swipe(scx.toInt(), scy.toInt(), endX, endY, 50)
+        
         lastShot = now
     }
 }
