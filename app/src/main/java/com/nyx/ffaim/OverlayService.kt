@@ -3,6 +3,7 @@ package com.nyx.ffaim
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -19,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.abs
+import rikka.shizuku.Shizuku
 
 class OverlayService : Service() {
 
@@ -44,9 +46,20 @@ class OverlayService : Service() {
                 fab.text = "N\n(OFF)"
                 fab.setTextColor(Color.RED)
             }
-            // CORRIGIDO AQUI: Removido o debugAccessibility que não existe mais
-            val statusMira = "MIRA: SHIZUKU"
+            
+            // Verifica se o Shizuku tá com permissão
+            val shizukuOk = try {
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+            } catch (e: Exception) {
+                false
+            }
+
+            val statusMira = if (shizukuOk) "SHIZUKU: OK" else "SHIZUKU: FALHA"
+            val colorMira = if (shizukuOk) Color.GREEN else Color.RED
+            
             debugText.text = "ALVOS: ${AimEngine.debugCount}\n$statusMira"
+            debugText.setTextColor(colorMira)
+            
             handler.postDelayed(this, 100)
         }
     }
@@ -70,7 +83,7 @@ class OverlayService : Service() {
         debugText = TextView(this).apply {
             setTextColor(Color.RED)
             textSize = 24f
-            text = "ALVOS: 0\nMIRA: SHIZUKU"
+            text = "ALVOS: 0\nSHIZUKU: FALHA"
             setBackgroundColor(Color.argb(180, 0, 0, 0))
             setPadding(20, 20, 20, 20)
         }
