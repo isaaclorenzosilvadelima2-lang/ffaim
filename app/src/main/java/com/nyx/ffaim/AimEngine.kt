@@ -9,9 +9,9 @@ object AimEngine {
 
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.5f 
-    @Volatile var delayMs = 150L // Aumentado pra 150ms pra evitar travamento
-    @Volatile var headOffset = 15f
+    @Volatile var smooth = 0.8f 
+    @Volatile var delayMs = 150L 
+    @Volatile var headOffset = 25f // Puxa 25 pixels abaixo da base do nome
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -35,7 +35,9 @@ object AimEngine {
 
         val validTargets = ArrayList<Detector.Target>()
         for (t in targets) {
-            val d = hypot(t.x - ccx, t.yBottom - ccy)
+            // Usa o HeadOffset pra calcular a distância da cabeça, não da base do nome
+            val headY = t.yBottom + headOffset
+            val d = hypot(t.x - ccx, headY - ccy)
             if (d <= fovCap) {
                 validTargets.add(t)
             }
@@ -45,13 +47,15 @@ object AimEngine {
 
         if (validTargets.isNotEmpty()) {
             targetFound = true
-            currentTargets = validTargets.sortedBy { hypot(it.x - ccx, it.yBottom - ccy) }.take(3)
+            // Ordena pelo mais perto do centro
+            currentTargets = validTargets.sortedBy { 
+                hypot(it.x - ccx, (it.yBottom + headOffset) - ccy) 
+            }.take(3)
         } else {
             targetFound = false
             currentTargets = emptyList()
         }
 
-        // Só puxa a mira se o botão A estiver pressionado
         if (!enabled) return
         if (currentTargets.isEmpty()) return
 
@@ -59,23 +63,25 @@ object AimEngine {
 
         if (now - lastShot < delayMs) return
 
+        // MATEMÁTICA CONSERTADA AQUI: Soma o headOffset antes de converter pra tela
+        val rawSy = tgt.yBottom + headOffset
         val sx = tgt.x * (screenW.toFloat() / captureW)
-        val sy = tgt.yBottom * (screenH.toFloat() / captureH)
+        val sy = rawSy * (screenH.toFloat() / captureH)
+        
         val scx = screenW / 2f
         val scy = screenH / 2f
         
         var dx = (sx - scx) * smooth
         var dy = (sy - scy) * smooth
 
-        // Força um puxão mínimo se o alvo estiver muito perto do centro
+        // Se a distância for muito pequena, força o puxão mínimo de 20 pixels
         if (abs(dx) < 20f && dx != 0f) dx = if (dx > 0) 20f else -20f
         if (abs(dy) < 20f && dy != 0f) dy = if (dy > 0) 20f else -20f
 
-        // Executa o comando de toque via Shizuku
         val endX = (scx + dx).toInt()
         val endY = (scy + dy).toInt()
         
-        ShizukuShell.swipe(scx.toInt(), scy.toInt(), endX, endY, 50)
+        ShizukuShell.swipe(scx.toInt(), scy.toInt(), endX, endY, 80)
         
         lastShot = now
     }
