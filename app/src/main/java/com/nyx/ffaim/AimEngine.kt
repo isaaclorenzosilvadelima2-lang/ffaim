@@ -9,9 +9,9 @@ object AimEngine {
 
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.8f 
-    @Volatile var delayMs = 50L 
-    @Volatile var headOffset = 30f
+    @Volatile var smooth = 0.5f 
+    @Volatile var delayMs = 150L // Aumentado pra 150ms pra evitar travamento
+    @Volatile var headOffset = 15f
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -51,7 +51,7 @@ object AimEngine {
             currentTargets = emptyList()
         }
 
-        // Só puxa a mira se você estiver segurando o botão A
+        // Só puxa a mira se o botão A estiver pressionado
         if (!enabled) return
         if (currentTargets.isEmpty()) return
 
@@ -67,11 +67,11 @@ object AimEngine {
         var dx = (sx - scx) * smooth
         var dy = (sy - scy) * smooth
 
-        // Força um puxão mínimo de 20 pixels se estiver muito perto
+        // Força um puxão mínimo se o alvo estiver muito perto do centro
         if (abs(dx) < 20f && dx != 0f) dx = if (dx > 0) 20f else -20f
         if (abs(dy) < 20f && dy != 0f) dy = if (dy > 0) 20f else -20f
 
-        // Manda o Shizuku injetar o toque na raiz do sistema
+        // Executa o comando de toque via Shizuku
         val endX = (scx + dx).toInt()
         val endY = (scy + dy).toInt()
         
