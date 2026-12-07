@@ -230,7 +230,7 @@ class OverlayService : Service() {
         }
         val fovLabel = addLabel(ll, "FOV")
         ll.addView(SeekBar(this).apply {
-            max = 500; progress = 220; fovLabel.text = "FOV: 220"
+            max = 500; progress = 300; fovLabel.text = "FOV: 300"
             setOnSeekBarChangeListener(seek { p ->
                 AimEngine.fovPx = p.toFloat(); fovView.radius = p.toFloat()
                 fovView.invalidate(); fovLabel.text = "FOV: $p"
@@ -238,14 +238,14 @@ class OverlayService : Service() {
         })
         val smoothLabel = addLabel(ll, "Smooth")
         ll.addView(SeekBar(this).apply {
-            max = 100; progress = 50; smoothLabel.text = "Smooth: 50"
+            max = 100; progress = 80; smoothLabel.text = "Smooth: 80"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.smooth = p / 100f; smoothLabel.text = "Smooth: $p"
             })
         })
         val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
-            max = 80; progress = 15; headLabel.text = "Head offset: 15"
+            max = 80; progress = 10; headLabel.text = "Head offset: 10"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.headOffset = p.toFloat(); headLabel.text = "Head offset: $p"
             })
@@ -281,17 +281,12 @@ class OverlayService : Service() {
 }
 
 class FovView(context: Context) : View(context) {
-    var radius = 220f
+    var radius = 300f
     var alpha = 210
     
-    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.WHITE }
+    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.GREEN }
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.RED }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.RED }
-    
-    // Pincel pro "bonequinho"
-    private val stickmanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { 
-        style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.RED 
-    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -305,7 +300,7 @@ class FovView(context: Context) : View(context) {
             val cx = t.x * scaleX
             val cy = (t.yBottom + AimEngine.headOffset) * scaleY
             
-            // Caixa
+            // Caixa simples e limpa
             val boxWidth = 100f
             val boxHeight = 200f
             val left = cx - boxWidth / 2
@@ -317,23 +312,6 @@ class FovView(context: Context) : View(context) {
             
             // Linha saindo do topo da tela
             canvas.drawLine(width / 2f, 0f, cx, top, linePaint)
-            
-            // Desenha o "Bonequinho" (Cabeça, tronco, braços, pernas)
-            val headRadius = 12f
-            val headY = top + headRadius + 10f
-            canvas.drawCircle(cx, headY, headRadius, stickmanPaint)
-            
-            val neckY = headY + headRadius
-            val bodyY = neckY + 40f
-            canvas.drawLine(cx, neckY, cx, bodyY, stickmanPaint) // Tronco
-            
-            // Braços
-            canvas.drawLine(cx, neckY + 10f, cx - 30f, neckY + 40f, stickmanPaint)
-            canvas.drawLine(cx, neckY + 10f, cx + 30f, neckY + 40f, stickmanPaint)
-            
-            // Pernas
-            canvas.drawLine(cx, bodyY, cx - 20f, bodyY + 50f, stickmanPaint)
-            canvas.drawLine(cx, bodyY, cx + 20f, bodyY + 50f, stickmanPaint)
         }
     }
 }
