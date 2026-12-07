@@ -47,7 +47,6 @@ class OverlayService : Service() {
                 fab.setTextColor(Color.RED)
             }
             
-            // Verifica se o Shizuku tá com permissão
             val shizukuOk = try {
                 Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
             } catch (e: Exception) {
@@ -259,7 +258,7 @@ class OverlayService : Service() {
         })
         val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
-            max = 80; progress = 30; headLabel.text = "Head offset: 30"
+            max = 80; progress = 0; headLabel.text = "Head offset: 0"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.headOffset = p.toFloat(); headLabel.text = "Head offset: $p"
             })
@@ -299,30 +298,10 @@ class FovView(context: Context) : View(context) {
     var alpha = 210
     
     private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.GREEN }
-    private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.RED }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.RED }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        
+        // Só desenha o círculo verde, sem ESP, sem caixas
         canvas.drawCircle(width / 2f, height / 2f, radius, fovPaint)
-        
-        val scaleX = width.toFloat() / AimEngine.captureW
-        val scaleY = height.toFloat() / AimEngine.captureH
-        
-        for (t in AimEngine.currentTargets) {
-            val cx = t.x * scaleX
-            val cy = (t.yBottom + AimEngine.headOffset) * scaleY
-            
-            val boxWidth = 100f
-            val boxHeight = 200f
-            val left = cx - boxWidth / 2
-            val top = cy - boxHeight / 2
-            val right = cx + boxWidth / 2
-            val bottom = cy + boxHeight / 2
-            
-            canvas.drawRect(left, top, right, bottom, boxPaint)
-            canvas.drawLine(width / 2f, 0f, cx, top, linePaint)
-        }
     }
 }
