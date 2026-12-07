@@ -44,8 +44,9 @@ class OverlayService : Service() {
                 fab.text = "N\n(OFF)"
                 fab.setTextColor(Color.RED)
             }
-            val accStatus = if (AimEngine.debugAccessibility) "ACC:OK" else "ACC:FALHA"
-            debugText.text = "ALVOS: ${AimEngine.debugCount}\n$accStatus"
+            // CORRIGIDO AQUI: Removido o debugAccessibility que não existe mais
+            val statusMira = "MIRA: SHIZUKU"
+            debugText.text = "ALVOS: ${AimEngine.debugCount}\n$statusMira"
             handler.postDelayed(this, 100)
         }
     }
@@ -69,7 +70,7 @@ class OverlayService : Service() {
         debugText = TextView(this).apply {
             setTextColor(Color.RED)
             textSize = 24f
-            text = "ALVOS: 0\nACC:FALHA"
+            text = "ALVOS: 0\nMIRA: SHIZUKU"
             setBackgroundColor(Color.argb(180, 0, 0, 0))
             setPadding(20, 20, 20, 20)
         }
@@ -230,7 +231,7 @@ class OverlayService : Service() {
         }
         val fovLabel = addLabel(ll, "FOV")
         ll.addView(SeekBar(this).apply {
-            max = 500; progress = 300; fovLabel.text = "FOV: 300"
+            max = 500; progress = 220; fovLabel.text = "FOV: 220"
             setOnSeekBarChangeListener(seek { p ->
                 AimEngine.fovPx = p.toFloat(); fovView.radius = p.toFloat()
                 fovView.invalidate(); fovLabel.text = "FOV: $p"
@@ -245,7 +246,7 @@ class OverlayService : Service() {
         })
         val headLabel = addLabel(ll, "Head offset")
         ll.addView(SeekBar(this).apply {
-            max = 80; progress = 10; headLabel.text = "Head offset: 10"
+            max = 80; progress = 30; headLabel.text = "Head offset: 30"
             setOnSeekBarChangeListener(seek { p -> 
                 AimEngine.headOffset = p.toFloat(); headLabel.text = "Head offset: $p"
             })
@@ -281,7 +282,7 @@ class OverlayService : Service() {
 }
 
 class FovView(context: Context) : View(context) {
-    var radius = 300f
+    var radius = 220f
     var alpha = 210
     
     private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.GREEN }
@@ -300,7 +301,6 @@ class FovView(context: Context) : View(context) {
             val cx = t.x * scaleX
             val cy = (t.yBottom + AimEngine.headOffset) * scaleY
             
-            // Caixa simples e limpa
             val boxWidth = 100f
             val boxHeight = 200f
             val left = cx - boxWidth / 2
@@ -309,8 +309,6 @@ class FovView(context: Context) : View(context) {
             val bottom = cy + boxHeight / 2
             
             canvas.drawRect(left, top, right, bottom, boxPaint)
-            
-            // Linha saindo do topo da tela
             canvas.drawLine(width / 2f, 0f, cx, top, linePaint)
         }
     }
