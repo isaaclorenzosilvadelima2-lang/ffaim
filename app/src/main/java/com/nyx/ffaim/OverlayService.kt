@@ -44,7 +44,6 @@ class OverlayService : Service() {
                 fab.text = "N\n(OFF)"
                 fab.setTextColor(Color.RED)
             }
-            // Atualiza texto de debug gigante
             val accStatus = if (AimEngine.debugAccessibility) "ACC:OK" else "ACC:FALHA"
             debugText.text = "ALVOS: ${AimEngine.debugCount}\n$accStatus"
             handler.postDelayed(this, 100)
@@ -67,7 +66,6 @@ class OverlayService : Service() {
         )
         wm.addView(fovView, fovParams)
 
-        // TEXTO DE DEBUG GIGANTE NO TOPO DA TELA
         debugText = TextView(this).apply {
             setTextColor(Color.RED)
             textSize = 24f
@@ -285,14 +283,19 @@ class OverlayService : Service() {
 class FovView(context: Context) : View(context) {
     var radius = 220f
     var alpha = 210
-    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
+    
+    private val fovPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.WHITE }
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = Color.RED }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.RED }
+    
+    // Pincel pro "bonequinho"
+    private val stickmanPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { 
+        style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.RED 
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (AimEngine.targetFound) { fovPaint.color = Color.argb(alpha, 255, 0, 0) }
-        else { fovPaint.color = Color.argb(alpha, 0, 255, 120) }
+        
         canvas.drawCircle(width / 2f, height / 2f, radius, fovPaint)
         
         val scaleX = width.toFloat() / AimEngine.captureW
@@ -301,10 +304,36 @@ class FovView(context: Context) : View(context) {
         for (t in AimEngine.currentTargets) {
             val cx = t.x * scaleX
             val cy = (t.yBottom + AimEngine.headOffset) * scaleY
-            val left = cx - 60f; val top = cy - 125f
-            val right = cx + 60f; val bottom = cy + 125f
+            
+            // Caixa
+            val boxWidth = 100f
+            val boxHeight = 200f
+            val left = cx - boxWidth / 2
+            val top = cy - boxHeight / 2
+            val right = cx + boxWidth / 2
+            val bottom = cy + boxHeight / 2
+            
             canvas.drawRect(left, top, right, bottom, boxPaint)
-            canvas.drawLine(width / 2f, height.toFloat(), cx, bottom, linePaint)
+            
+            // Linha saindo do topo da tela
+            canvas.drawLine(width / 2f, 0f, cx, top, linePaint)
+            
+            // Desenha o "Bonequinho" (Cabeça, tronco, braços, pernas)
+            val headRadius = 12f
+            val headY = top + headRadius + 10f
+            canvas.drawCircle(cx, headY, headRadius, stickmanPaint)
+            
+            val neckY = headY + headRadius
+            val bodyY = neckY + 40f
+            canvas.drawLine(cx, neckY, cx, bodyY, stickmanPaint) // Tronco
+            
+            // Braços
+            canvas.drawLine(cx, neckY + 10f, cx - 30f, neckY + 40f, stickmanPaint)
+            canvas.drawLine(cx, neckY + 10f, cx + 30f, neckY + 40f, stickmanPaint)
+            
+            // Pernas
+            canvas.drawLine(cx, bodyY, cx - 20f, bodyY + 50f, stickmanPaint)
+            canvas.drawLine(cx, bodyY, cx + 20f, bodyY + 50f, stickmanPaint)
         }
     }
 }
