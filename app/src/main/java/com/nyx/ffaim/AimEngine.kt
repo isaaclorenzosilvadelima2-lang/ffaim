@@ -9,9 +9,9 @@ object AimEngine {
 
     @Volatile var enabled = false
     @Volatile var fovPx = 220f
-    @Volatile var smooth = 0.8f 
-    @Volatile var delayMs = 150L 
-    @Volatile var headOffset = 25f // Puxa 25 pixels abaixo da base do nome
+    @Volatile var smooth = 1.0f 
+    @Volatile var delayMs = 100L // 100ms de delay pra dar tempo do gesto anterior terminar
+    @Volatile var headOffset = 10f
 
     @Volatile var screenW = 1080
     @Volatile var screenH = 2400
@@ -35,7 +35,6 @@ object AimEngine {
 
         val validTargets = ArrayList<Detector.Target>()
         for (t in targets) {
-            // Usa o HeadOffset pra calcular a distância da cabeça, não da base do nome
             val headY = t.yBottom + headOffset
             val d = hypot(t.x - ccx, headY - ccy)
             if (d <= fovCap) {
@@ -47,7 +46,6 @@ object AimEngine {
 
         if (validTargets.isNotEmpty()) {
             targetFound = true
-            // Ordena pelo mais perto do centro
             currentTargets = validTargets.sortedBy { 
                 hypot(it.x - ccx, (it.yBottom + headOffset) - ccy) 
             }.take(3)
@@ -63,7 +61,7 @@ object AimEngine {
 
         if (now - lastShot < delayMs) return
 
-        // MATEMÁTICA CONSERTADA AQUI: Soma o headOffset antes de converter pra tela
+        // Matemática da cabeça
         val rawSy = tgt.yBottom + headOffset
         val sx = tgt.x * (screenW.toFloat() / captureW)
         val sy = rawSy * (screenH.toFloat() / captureH)
@@ -71,17 +69,14 @@ object AimEngine {
         val scx = screenW / 2f
         val scy = screenH / 2f
         
-        var dx = (sx - scx) * smooth
-        var dy = (sy - scy) * smooth
+        val dx = (sx - scx) * smooth
+        val dy = (sy - scy) * smooth
 
-        // Se a distância for muito pequena, força o puxão mínimo de 20 pixels
-        if (abs(dx) < 20f && dx != 0f) dx = if (dx > 0) 20f else -20f
-        if (abs(dy) < 20f && dy != 0f) dy = if (dy > 0) 20f else -20f
+        if (abs(dx) < 3f && abs(dy) < 3f) return
 
-        val endX = (scx + dx).toInt()
-        val endY = (scy + dy).toInt()
-        
-        ShizukuShell.swipe(scx.toInt(), scy.toInt(), endX, endY, 80)
+        // CHAMA O ACESSIBILIDADE (Não é mais o Shizuku)
+        // Duração de 120 milissegundos pra o jogo registrar o arrasto
+        AimAccessibilityService.instance?.drag(scx, scy, scx + dx, scy + dy, 120L)
         
         lastShot = now
     }
