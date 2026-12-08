@@ -3,8 +3,6 @@ package com.nyx.ffaim
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.os.Handler
-import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 
 class AimAccessibilityService : AccessibilityService() {
@@ -26,20 +24,20 @@ class AimAccessibilityService : AccessibilityService() {
     }
 
     fun drag(x0: Float, y0: Float, x1: Float, y1: Float, ms: Long) {
-        // Usa a Thread principal pro Android executar o toque
-        Handler(Looper.getMainLooper()).post {
-            val path = Path().apply {
-                moveTo(x0, y0)
-                // Faz uma linha reta mas dividida em pequenos passos pra parecer humano
-                lineTo(x0 + (x1-x0)*0.3f, y0 + (y1-y0)*0.3f)
-                lineTo(x0 + (x1-x0)*0.7f, y0 + (y1-y0)*0.7f)
-                lineTo(x1, y1)
+        val path = Path().apply {
+            moveTo(x0, y0)
+            // Cria pontos no meio do caminho pra parecer um dedo humano deslizando
+            val steps = 5
+            for (i in 1..steps) {
+                val t = i.toFloat() / steps
+                lineTo(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
             }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0, ms))
-                .build()
-                
-            dispatchGesture(gesture, null, null)
         }
+        
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, ms))
+            .build()
+            
+        dispatchGesture(gesture, null, null)
     }
 }
